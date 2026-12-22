@@ -115,7 +115,7 @@ const BRAND_CHECK = (() => {
   const DIGITAL = ["square", "portrait", "story", "landscape"];
   const TPL = {
     square: { margin: 50, logoW: [160, 300], strict: true }, portrait: { margin: 50, logoW: [160, 300], strict: true },
-    story: { margin: 100, logoW: [230, 480], strict: false }, landscape: { margin: 60, logoW: [230, 480], strict: false },
+    story: { margin: 100, logoW: [280, 370], strict: false }, landscape: { margin: 60, logoW: [280, 370], strict: false },
   };
   /** Where the website and strip should start: under the logo, or at the template's margin when the logo itself is in the wrong place. */
   const leftEdge = (lg, format) => { const m = TPL[format].margin; return lg && Math.abs(lg.x - m) <= 22 ? lg.x : m; };
@@ -226,7 +226,7 @@ const BRAND_CHECK = (() => {
     if (!lg) probs.push(["we couldn't find our official logo (with “Sustainable Circularity” under it) at the top", `put the official logo at the top left, ${S.margin} px from the left and top edges`]);
     else {
       if (!centred && (lg.x < S.margin - 14 || lg.x > S.margin + 22)) probs.push([`the logo is in the wrong place: ${r(lg.x)} px from the left edge instead of ${S.margin} px`, `move the logo to ${S.margin} px from the left edge`]);
-      if (lg.y < S.margin - 14 || lg.y > S.margin + (format === "story" ? 220 : 30)) probs.push([`the logo is ${lg.y > S.margin ? "too low" : "too high"}: ${r(lg.y)} px from the top edge instead of ${S.margin} px`, `move the logo to ${S.margin} px from the top edge`]);
+      if (lg.y < S.margin - 14 || lg.y > S.margin + 30) probs.push([`the logo is ${lg.y > S.margin ? "too low" : "too high"}: ${r(lg.y)} px from the top edge instead of ${S.margin} px`, `move the logo to ${S.margin} px from the top edge`]);
       if (lg.w < S.logoW[0] || lg.w > S.logoW[1]) probs.push([`the logo is too ${lg.w < S.logoW[0] ? "small" : "big"}: ${r(lg.w)} px wide instead of ${S.strict ? 227 : 323} px`, `make the logo ${S.strict ? 227 : 323} px wide`]);
     }
     if (!S.strict) return { probs, unsure, centred };
@@ -695,7 +695,7 @@ const BRAND_CHECK = (() => {
     // A busy photo can keep the reader going for minutes: stop it after 25 seconds and start a fresh one for the next page.
     let data; try { data = (await within(worker.recognize(canvas), 25000)).data; } catch (e) { ocrWorker = null; try { worker.terminate(); } catch (x) {} e.slow = true; throw e; }
     const words = (data.words || []).filter((x) => x.confidence >= (minConf || 55) && /[A-Za-z0-9]/.test(x.text)).map((x) => ({ str: x.text, conf: x.confidence, x0: x.bbox.x0, y0: x.bbox.y0, x1: x.bbox.x1, y1: x.bbox.y1 }));
-    const lines = (data.lines || []).filter((l) => l.confidence >= 50 && l.text.trim()).map((l) => ({ str: l.text.trim(), x0: l.bbox.x0, y0: l.bbox.y0, x1: l.bbox.x1, y1: l.bbox.y1 }));
+    const lines = (data.lines || []).filter((l) => l.confidence >= 50 && l.text.trim()).map((l) => ({ str: l.text.trim(), x0: l.bbox.x0, y0: l.bbox.y0, x1: l.bbox.x1, y1: l.bbox.y1, words: (l.words || []).map((x) => ({ str: x.text, x0: x.bbox.x0, y0: x.bbox.y0, x1: x.bbox.x1, y1: x.bbox.y1 })) }));
     return { words, lines, text: lines.map((l) => l.str).join("\n") };
   }
   const POPPINS_W = [300, 400, 500, 600, 700, 800];
@@ -806,7 +806,9 @@ const BRAND_CHECK = (() => {
       try { const r = await readWords(pg.canvas); pg.ocrWords = r.words;
         // The logo's own letters ("recykal", "Sustainable Circularity") aren't copy.
         const lg = pg.tpl && pg.tpl.logo, q = lg ? pg.canvas.width / PX[format][0] : 1;
-        pg.ocrText = r.lines.filter((l) => !(lg && (l.x0 + l.x1) / 2 > lg.x * q && (l.x0 + l.x1) / 2 < (lg.x + lg.w) * q && (l.y0 + l.y1) / 2 > lg.y * q && (l.y0 + l.y1) / 2 < (lg.y + lg.h) * q)).map((l) => l.str).join("\n");
+        // Beside a photo, one line can run from the logo into the picture, so the logo's words are taken out one by one.
+        const onLogo = (b) => lg && (b.x0 + b.x1) / 2 > lg.x * q && (b.x0 + b.x1) / 2 < (lg.x + lg.w) * q && (b.y0 + b.y1) / 2 > lg.y * q && (b.y0 + b.y1) / 2 < (lg.y + lg.h) * q;
+        pg.ocrText = r.lines.filter((l) => !onLogo(l)).map((l) => l.words.some(onLogo) ? l.words.filter((x) => !onLogo(x)).map((x) => x.str).join(" ") : l.str).filter((x) => x.trim()).join("\n");
         onStage && onStage("Comparing the letters with Poppins");
         const l = await within(fontLook(pg.canvas, r.words), 40000).catch(() => null);
         if (l) { look = look || { compared: 0, poppins: 0, others: {}, sample: [] }; look.compared += l.compared; look.poppins += l.poppins; Object.entries(l.others).forEach(([f, n2]) => { look.others[f] = (look.others[f] || 0) + n2; }); look.sample.push(...l.sample); }

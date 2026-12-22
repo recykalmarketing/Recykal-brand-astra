@@ -422,9 +422,10 @@ textarea.field-in { resize: vertical; min-height: 90px; }
 .pl-idea:hover { border-color: var(--line-2); background: var(--card-2); }
 .pl-idea[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 .pl-idea b { font-size: 13px; font-weight: 600; } .pl-idea span { font-size: 12px; color: var(--muted); }
-.pl-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pl-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .pl-two > :only-child { grid-column: 1 / -1; }
 @media (max-width: 560px) { .pl-two { grid-template-columns: minmax(0, 1fr); } }
 .pl-two select.field-in { width: 100%; }
+.pl-out { display: grid; gap: 10px; justify-items: start; } .pl-out:empty { display: none; } .pl-out .notice { justify-self: stretch; } .pl-pic { max-width: 100%; max-height: 460px; border: 1px solid var(--line); border-radius: 6px; } .pl-page { width: 100%; height: 460px; border: 1px solid var(--line); border-radius: 6px; background: #fff; } .pl-file { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
 textarea.pl-text { min-height: 420px; font-size: 13px; line-height: 1.6; background: var(--card-2); }
 .pl-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .pl-steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start; }
@@ -648,13 +649,13 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
       "Key message sits in the centre square so it survives the grid crop",
       "Caption, hashtags and tags proofread"] },
     story: { name: "Story / reel cover", size: "9:16 · 1080 × 1920", tpl: "story", checks: [
-      "Logo with tagline top-left, 100 px from the edges",
-      "Nothing important in the top or bottom 250 px, where app buttons sit",
+      "Logo with tagline top-left, 100 px from the edges and 323 px wide",
+      "Only the logo sits in the top or bottom 250 px, where app buttons are",
       "Headline in Poppins Bold, large enough to read in two seconds",
       "Colours from the Recykal palette",
       "Video or photo is sharp and on-topic; no stretched images"] },
     landscape: { name: "Banner / screen", size: "16:9 · 1920 × 1080", tpl: "landscape", checks: [
-      "Logo with tagline top-left, 60 px from the edges",
+      "Logo with tagline top-left, 60 px from the edges and 323 px wide",
       "Headline in Poppins Bold; one message per banner",
       "Colours from the Recykal palette",
       "Text readable from a distance on event screens and LinkedIn covers",
@@ -1755,7 +1756,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
   async function downloadTpl(key) {
     if (!S.downloads) return;
     const names = { square: "Recykal_Social_1080x1080.svg", portrait: "Recykal_Portrait_1080x1350.svg", story: "Recykal_Story_1080x1920.svg", landscape: "Recykal_Banner_1920x1080.svg", slide: "Recykal_Slide_1920x1080.svg" };
-    try { await S.downloads.save({ filename: names[key], data: TEMPLATES[key] }); } catch (e) { if (e.code !== "declined") toast("Couldn't download: " + (e.message || e.code)); }
+    try { await S.downloads.save({ filename: names[key], data: whiteTpl(key) }); } catch (e) { if (e.code !== "declined") toast("Couldn't download: " + (e.message || e.code)); }
   }
 
   // ----- Showcase -----
@@ -1935,62 +1936,164 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
   // ----- Prompt library: prompts for AI tools, put together from the brand rules (src/prompts.js) -----
   const PL_TPL_PNG = { square: ["Recykal_Social_1080x1080.png", 1080], portrait: ["Recykal_Portrait_1080x1350.png", 1080], story: ["Recykal_Story_1080x1920.png", 1080], landscape: ["Recykal_Banner_1920x1080.png", 1920] };
   const PL_PNG = {};                                    // the template as PNG, made ahead of the click (Safari blocks downloads that start late)
+  // ----- Finish it here: puts our exact template on what the AI tool made, so the logo, website and strip are always right -----
+  /** The template with a solid white page. AI tools read the see-through version as black, and the black logo disappears. */
+  const whiteTpl = (k) => TEMPLATES[k].replace(/-cls-1 \{ fill: none; \}/, "-cls-1 { fill: #FFFFFF; }");
+  const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("Couldn't open that picture. Use a JPG or PNG file.")); i.src = src; });
+  const openPicture = (f) => createImageBitmap(f).catch(() => { throw new Error("Couldn't open that picture. Use a JPG or PNG file."); });
+  const PL_KEEP = { square: [[0, 0, 337, 163], [0, 975, 337, 105]], portrait: [[0, 0, 337, 163], [0, 1245, 337, 105]], story: [[0, 0, 484, 250]], landscape: [[0, 0, 444, 210]] };   // the template's own areas
+  function wrapText(cx, text, w) {
+    const lines = []; String(text).split(/\n/).forEach((para) => { let line = ""; para.split(/\s+/).filter(Boolean).forEach((word) => { const t = line ? line + " " + word : word; if (line && cx.measureText(t).width > w) { lines.push(line); line = word; } else line = t; }); if (line) lines.push(line); });
+    return lines;
+  }
+  /** mode "stamp": the finished design from the AI tool, with our template put back on it. mode "make": a photo and two lines of text on our template. */
+  async function finishDesign(fm, mode, fin) {
+    const spec = BRAND_PROMPTS.spec[fm], vb = TEMPLATES[fm].match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number), W = vb[2], H = vb[3];
+    const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.fillStyle = "#FFFFFF"; x.fillRect(0, 0, W, H);
+    let note = "";
+    const bmp = fin.file ? await openPicture(fin.file) : null;
+    if (mode === "stamp") {
+      const k = Math.min(W / bmp.width, H / bmp.height), w = Math.round(bmp.width * k), hh = Math.round(bmp.height * k); x.drawImage(bmp, Math.round((W - w) / 2), Math.round((H - hh) / 2), w, hh);
+      if (Math.abs(bmp.width / bmp.height / (W / H) - 1) > 0.02) note = `Your picture was ${bmp.width} × ${bmp.height} px, which is another shape. We added white space so nothing is cut off or stretched.`;
+      x.fillStyle = "#FFFFFF"; PL_KEEP[fm].forEach((r) => x.fillRect(...r));
+    } else {
+      if (bmp) { const [px, py, pw, ph] = spec.photo, k = Math.max(pw / bmp.width, ph / bmp.height), sw = pw / k, sh = ph / k; x.drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2, sw, sh, px, py, pw, ph);
+        if (k > 1.15) note = "This photo is small, so it may look soft. Use a bigger one if you can."; }
+      const head = (fin.head || "").trim(), sub = (fin.sub || "").trim();
+      if (head || sub) {
+        await Promise.all([document.fonts.load("700 80px Poppins"), document.fonts.load("400 36px Poppins")]);
+        const [tx, ty, tw, th] = spec.text, nums = (s) => s.match(/\d+/g).map(Number); let hs = nums(spec.head)[1], ss = nums(spec.sub)[0], hl, sl, tall; const min = nums(spec.head)[0] * 0.6;
+        for (;;) { x.font = `700 ${hs}px Poppins`; hl = wrapText(x, head, tw); const wide = Math.max(0, ...hl.map((l) => x.measureText(l).width)); x.font = `400 ${ss}px Poppins`; sl = wrapText(x, sub, tw); tall = hl.length * hs * 1.12 + (hl.length && sl.length ? ss * 0.6 : 0) + sl.length * ss * 1.4; if ((tall <= th && wide <= tw) || hs <= min) { if (tall > th || wide > tw) note = "That's too much text for this size. Make it shorter."; break; } hs -= 2; }
+        let y = ty + (fm === "landscape" ? Math.max(0, (th - tall) / 2) : 0); x.fillStyle = "#000000"; x.textBaseline = "alphabetic";
+        x.font = `700 ${hs}px Poppins`; hl.forEach((l) => { x.fillText(l, tx, y + hs * 0.9); y += hs * 1.12; }); if (hl.length && sl.length) y += ss * 0.6;
+        x.font = `400 ${ss}px Poppins`; sl.forEach((l) => { x.fillText(l, tx, y + ss * 1.05); y += ss * 1.4; });
+      }
+    }
+    x.drawImage(await loadImg(svgUri(TEMPLATES[fm].replace("<svg ", `<svg width="${W}" height="${H}" `))), 0, 0, W, H);
+    const blob = await new Promise((res, rej) => c.toBlob((b) => b ? res(b) : rej(new Error("Couldn't make the picture. Try again.")), "image/png"));
+    return { blob, note, name: PL_TPL_PNG[fm][0].replace("Recykal_", "Recykal_Finished_") };
+  }
+  const HTML_EXTRA = `
+    /* ---------- Content added from the Prompt library ---------- */
+    .content h2 { font-size: 18pt; font-weight: 500; line-height: 1.35; margin: 9mm 0 3mm; }
+    .content h3 { font-size: 12pt; font-weight: 500; line-height: 1.5; margin: 6mm 0 2mm; }
+    .content p, .content li { font-size: 12pt; line-height: 1.75; }
+    .content p { margin: 0 0 4mm; } .content ul, .content ol { margin: 0 0 5mm; padding-left: 7mm; }
+    .content a { color: #005DFF; } .content a.button { display: inline-block; background: #005DFF; color: #FFFFFF; font-weight: 600; text-decoration: none; padding: 12px 24px; border-radius: 6px; margin: 2mm 0; }
+    .content table { width: 100%; border-collapse: collapse; margin: 0 0 6mm; font-size: 11pt; } .content th, .content td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid #D9D9D9; } .content th { font-weight: 600; }
+    .content img { display: block; width: 100%; height: auto; margin: 0 0 7mm; }
+    @media print { .page { height: auto !important; min-height: 297mm !important; } }
+`;
+  /** Our HTML template with the AI tool's content in it. Anything that isn't plain content (styles, scripts, pictures, headers, footers) is left out. */
+  function finishHtml(raw, photo, alt) {
+    const code = (String(raw).match(/```[a-z]*\s*\n([\s\S]*?)```/i) || [0, raw])[1]; const doc = new DOMParser().parseFromString(code, "text/html");
+    const from = doc.querySelector("section.content") || doc.body; from.querySelectorAll("script,style,iframe,object,embed,link,meta,base,noscript,template,svg,img,picture,video,audio,canvas,form,input,select,textarea,header,footer,nav,title").forEach((e) => e.remove());
+    const OK = /^(H1|H2|H3|P|UL|OL|LI|TABLE|THEAD|TBODY|TR|TH|TD|STRONG|B|EM|I|A|BR)$/; let first = null;
+    [...from.querySelectorAll("*")].forEach((e) => {
+      const button = e.tagName === "BUTTON" || (e.tagName === "A" && /\b(button|btn|cta)\b/i.test(e.className)); if (e.tagName === "BUTTON") { const a = doc.createElement("a"); a.append(...e.childNodes); a.setAttribute("href", "https://www.recykal.com"); e.replaceWith(a); e = a; }
+      if (!OK.test(e.tagName)) { if (/^(H4|H5|H6)$/.test(e.tagName)) { const n = doc.createElement("h3"); n.append(...e.childNodes); e.replaceWith(n); } else e.replaceWith(...e.childNodes); return; }
+      const href = e.getAttribute("href"); [...e.attributes].forEach((a) => e.removeAttribute(a.name));
+      if (e.tagName === "A" && href && /^(https?:|mailto:|tel:)/i.test(href.trim())) e.setAttribute("href", href.trim()); if (button) e.className = "button";
+      if (e.tagName === "H1") { if (!first) { first = e; e.className = "page-title"; } else { const n = doc.createElement("h2"); n.append(...e.childNodes); e.replaceWith(n); } }
+    });
+    if (!first || !first.textContent.trim()) throw new Error("We couldn't find a title in that. Copy the whole code block from the AI tool, from <h1> to the end.");
+    if (!first.querySelector("strong,b")) { const w = first.textContent.trim().split(/\s+/), s2 = doc.createElement("strong"); s2.textContent = w.shift(); first.textContent = w.length ? " " + w.join(" ") : ""; first.prepend(s2); }
+    if (photo) { const im = doc.createElement("img"); im.setAttribute("src", photo); im.setAttribute("alt", alt || first.textContent.trim()); first.after(im); }
+    const t = doc.createElement("i"); t.textContent = first.textContent.replace(/\s+/g, " ").trim();
+    return HTML_TEMPLATE.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${t.innerHTML}</title>`).replace("</style>", () => HTML_EXTRA + "  </style>")
+      .replace(/<!-- Content: ONE headline \+ ONE paragraph -->\s*/, "").replace(/<section class="content">[\s\S]*?<\/section>/, () => `<section class="content">\n${from.innerHTML.trim()}\n    </section>`);
+  }
+  /** A photo made small enough to sit inside an HTML file. */
+  async function photoData(f) { const b = await openPicture(f), k = Math.min(1, 1200 / b.width), c = document.createElement("canvas"); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.85); }
+  function sendToQc(fm, blob, name) {
+    const f = new File([blob], name, { type: blob.type }); const q = S.qc; if (q.upload && q.upload.preview) URL.revokeObjectURL(q.upload.preview);
+    Object.assign(q, { format: fm, formatChosen: true, formatNote: "", checks: {}, mode: "upload", link: "", fileErr: "", fileReport: null, upload: { file: f, name, size: f.size, type: f.type, preview: /^image\//.test(f.type) ? URL.createObjectURL(f) : null } }); go("qc");
+  }
+  function finishCard(fm, get) {
+    const html = fm === "html", mode = html ? "html" : get === "design" ? "stamp" : "make", fin = S.pl.fin = S.pl.fin && S.pl.fin.mode === mode ? S.pl.fin : { mode };
+    const out = h("div", { class: "pl-out", "aria-live": "polite" }); let turn = 0, tmr, url = null;
+    const show = async () => {
+      const mine = ++turn; if (html ? !(fin.code || "").trim() : mode === "stamp" ? !fin.file : !fin.file && !(fin.head || "").trim()) { out.replaceChildren(); return; }
+      if (!out.firstChild) out.append(h("p", { class: "small", text: "Getting it ready…" }));
+      let r; try { r = html ? { blob: new Blob([finishHtml(fin.code, fin.photo)], { type: "text/html" }), note: "", name: "Recykal_Page.html" } : await finishDesign(fm, mode, fin); } catch (e) { if (mine === turn) out.replaceChildren(h("div", { class: "notice", text: e.message })); return; }
+      if (mine !== turn) return; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(r.blob);
+      const text = html ? await r.blob.text() : ""; if (mine !== turn) return;
+      const save = S.downloads && S.downloads !== blobDownloads ? h("button", { class: "btn btn-primary btn-sm", onclick: () => S.downloads.save({ filename: r.name, data: html ? text : r.blob }).catch(() => {}) }, "Download the finished file") : h("a", { class: "btn btn-primary btn-sm", href: url, download: r.name, role: "button" }, "Download the finished file");
+      out.replaceChildren(html ? h("iframe", { class: "pl-page", sandbox: "", srcdoc: text, title: "Your finished page" }) : h("img", { class: "pl-pic " + fm, src: url, alt: "Your finished design" }), ...(r.note ? [h("div", { class: "notice", text: r.note })] : []),
+        h("div", { class: "actions" }, save, h("button", { class: "btn btn-ghost btn-sm", onclick: () => sendToQc(fm, r.blob, r.name) }, "Check it in Brand QC")));
+    };
+    const later = () => { clearTimeout(tmr); tmr = setTimeout(show, 350); };
+    const picker = (label, key) => { const inp = h("input", { type: "file", id: "pl-fin-" + key, hidden: true, accept: "image/png,image/jpeg,image/webp", onchange: async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; btn.textContent = f.name; if (html) { try { fin.photo = await photoData(f); } catch (x) { toast(x.message); return; } } fin.file = f; show(); } });
+      const btn = h("button", { type: "button", class: "btn btn-ghost btn-sm pl-file", onclick: () => inp.click() }, fin.file ? fin.file.name : label); return h("div", null, btn, inp); };
+    const text = (key, label, hint, big) => { const el = h(big ? "textarea" : "input", { class: "field-in", id: "pl-fin-" + key, placeholder: hint, maxlength: big ? "200000" : "160", style: big ? "min-height:110px" : null, spellcheck: html ? "false" : null }); el.value = fin[key] || ""; el.addEventListener("input", () => { fin[key] = el.value; later(); }); return h("div", { class: "field" }, h("label", { for: "pl-fin-" + key, text: label }), el); };
+    show();
+    return h("div", { class: "card pl-fin" }, h("h3", { style: "font-size:14.5px;font-weight:600", text: "Finish it here" }),
+      h("p", { class: "small", text: html ? "Paste what the AI tool gave you. We put it on our template, so the logo, colours and footer are always right." : mode === "stamp" ? "Is the logo missing or moved, or is the size wrong? Add the picture here. We put our exact template back on it, at the right size." : "Add your photo and your words. We put them on our template, in Poppins, at the right size." }),
+      ...(html ? [text("code", "The AI tool's answer", "Paste the code here", true), picker("Add a photo (optional)", "photo")] : mode === "stamp" ? [picker("Choose the AI tool's picture", "file")] : [picker("Choose your photo", "file"), text("head", "Headline", "Up to " + BRAND_PROMPTS.spec[fm].words[0] + " words"), text("sub", "One short line (optional)", "Up to " + BRAND_PROMPTS.spec[fm].words[1] + " words")]), out);
+  }
   function plTemplateBtn(fm) {
     if (fm === "slide" || fm === "document") return h("a", { class: "btn btn-primary btn-sm", href: BRAND_FILES[fm === "slide" ? 2 : 1][1], target: "_blank", rel: "noopener" }, fm === "slide" ? "Open the deck template ↗" : "Open the document template ↗");
     if (fm === "html") return h("button", { class: "btn btn-primary btn-sm", onclick: downloadHtmlTemplate }, "Download the HTML template");
     const [name, w] = PL_TPL_PNG[fm];
-    if (S.downloads && S.downloads !== blobDownloads) return h("button", { class: "btn btn-primary btn-sm", onclick: async () => { try { await S.downloads.save({ filename: name, data: await svgToPng(TEMPLATES[fm], w) }); } catch (e) { if (e.code !== "declined") toast("Couldn't download: " + (e.message || e.code)); } } }, "Download the template");
+    if (S.downloads && S.downloads !== blobDownloads) return h("button", { class: "btn btn-primary btn-sm", onclick: async () => { try { await S.downloads.save({ filename: name, data: await svgToPng(whiteTpl(fm), w) }); } catch (e) { if (e.code !== "declined") toast("Couldn't download: " + (e.message || e.code)); } } }, "Download the template");
     const a = h("a", { class: "btn btn-primary btn-sm", download: name, onclick: (e) => { if (!a.href) { e.preventDefault(); toast("The template is still loading. Try again in a second."); } } }, "Download the template");
     a.setAttribute("role", "button"); a.tabIndex = 0;
-    (PL_PNG[fm] = PL_PNG[fm] || svgToPng(TEMPLATES[fm], w).then((b) => URL.createObjectURL(b))).then((u) => { a.href = u; }, () => { delete PL_PNG[fm]; a.href = svgUri(TEMPLATES[fm]); a.download = name.replace(/png$/, "svg"); });
+    (PL_PNG[fm] = PL_PNG[fm] || svgToPng(whiteTpl(fm), w).then((b) => URL.createObjectURL(b))).then((u) => { a.href = u; }, () => { delete PL_PNG[fm]; a.href = svgUri(whiteTpl(fm)); a.download = name.replace(/png$/, "svg"); });
     return a;
   }
   function openPrompts(fm) { if (BRAND_PROMPTS.USES[fm]) { S.pl.format = fm; S.pl.use = ""; } go("prompts"); }
   function viewPrompts() {
     const p = S.pl, fm = p.format, uses = BRAND_PROMPTS.USES[fm], use = uses.find((u) => u.id === p.use) || uses[0]; p.use = use.id;
     const social = !!PL_TPL_PNG[fm], name = FORMATS[fm].name;
-    const GETS = [["design", social ? "The full design" : fm === "slide" ? "The slides" : fm === "document" ? "The document" : "The page"], ["picture", "Only a picture"], ["words", "Only the words"]];
+    const GETS = [["design", social ? "The full design" : fm === "slide" ? "The slides" : fm === "document" ? "The document" : "The page content"], ["picture", "Only a picture"], ["words", "Only the words"]];
     const text = h("textarea", { class: "field-in pl-text", id: "pl-text", readonly: true, spellcheck: "false", "aria-label": "Your prompt" });
-    const refresh = () => { text.value = BRAND_PROMPTS.build({ format: fm, use: use.id, get: p.get, fields: p.f }); };
+    const refresh = () => { text.value = BRAND_PROMPTS.build({ format: fm, use: use.id, get: p.get, fields: p.f }); const s2 = $("#pl-scene"); if (s2) s2.placeholder = BRAND_PROMPTS.sceneOf({ use, product: p.f.product, fields: p.f }); };
     refresh();
     const copy = async () => {
       let ok = false; try { await navigator.clipboard.writeText(text.value); ok = true; } catch (e) { text.focus(); text.select(); try { ok = document.execCommand("copy"); } catch (x) {} }
       toast(ok ? "Prompt copied. Paste it in your AI tool." : "Couldn't copy by itself. The prompt is selected: press Ctrl or Cmd + C.");
     };
     const copyBtn = (cls) => h("button", { class: "btn btn-sm " + cls, onclick: copy }, "Copy the prompt");
-    const field = (key, label, hint, big) => { const el = h(big ? "textarea" : "input", { class: "field-in", id: "pl-" + key, placeholder: hint, maxlength: big ? "3000" : "300", style: big ? "min-height:84px" : null }); if (!big) el.type = "text"; el.value = p.f[key] || "";
+    const field = (key, label, hint, big) => { const el = h(big ? "textarea" : "input", { class: "field-in", id: "pl-" + key, placeholder: hint.replace(/^For example: /, "e.g. "), maxlength: big ? "3000" : "300", style: big ? "min-height:84px" : null }); if (!big) el.type = "text"; el.value = p.f[key] || "";
       el.addEventListener("input", () => { p.f[key] = el.value; refresh(); }); return h("div", { class: "field" }, h("label", { for: "pl-" + key, text: label }), el); };
-    const select = (key, label, opts) => { const el = h("select", { class: "field-in", id: "pl-" + key, onchange: (e) => { p.f[key] = e.target.value; refresh(); } }, opts.map(([v, l]) => h("option", { value: v, selected: (p.f[key] || "") === v || null, text: l }))); return h("div", { class: "field" }, h("label", { for: "pl-" + key, text: label }), el); };
+    const select = (key, label, opts, cur, redraw) => { const el = h("select", { class: "field-in", id: "pl-" + key, onchange: (e) => { p.f[key] = e.target.value; if (redraw) render(); else refresh(); } }, opts.map(([v, l]) => h("option", { value: v, selected: (p.f[key] || cur || "") === v || null, text: l }))); return h("div", { class: "field" }, h("label", { for: "pl-" + key, text: label }), el); };
+    const pairs = (list) => { const out = []; let two = null; list.forEach(([wide, el]) => { if (wide) { two = null; out.push(el); } else if (two) { two.append(el); two = null; } else { two = h("div", { class: "pl-two" }, el); out.push(two); } }); return out; };
     const countOpts = !use.n || use.n === 1 ? null : [["", `About ${use.n}`]].concat((fm === "slide" ? [5, 8, 10, 12, 15, 20] : [2, 3, 5, 8, 12, 20]).filter((n) => n !== use.n).map((n) => [String(n), String(n)]));
-    const canQc = p.get === "design" || (p.get === "picture" && social);
+    const pic = BRAND_PROMPTS.picOf(use, p.f), html = fm === "html";
     const step = (t, d, ...acts) => ({ t, d, acts });
     const steps = [
-      p.get === "words" ? null : step(p.get === "design" ? "Get our template" : "Get our template for later", social ? (p.get === "design" ? "The logo" + (fm === "square" || fm === "portrait" ? ", website and black strip are" : " is") + " already in the right place." : "You'll put the finished picture on it.")
-        : fm === "html" ? "It already has our logo, fonts and footer." : `Open it, then choose File → Download → ${fm === "slide" ? "Microsoft PowerPoint (.pptx)" : "Microsoft Word (.docx)"}.`, plTemplateBtn(fm)),
-      step("Copy the prompt", "Anything you left empty, the AI tool will ask you.", copyBtn("btn-primary")),
-      p.get === "design" ? step("Paste it in your AI tool and attach the template", (use.fix ? "Attach your own file too. " : "") + (social ? "ChatGPT, Gemini and Claude all let you attach files." : "Use one that can make files, such as ChatGPT, Gemini or Claude."))
-        : p.get === "picture" ? step("Paste it in your AI picture tool", "If you have a real Recykal photo, use that instead.") : step("Paste it in your AI tool", "Read what it writes, and check every name, date and number yourself."),
-      p.get === "picture" ? step(fm === "html" || fm === "document" || fm === "slide" ? "Add the picture to your file" : "Put the picture on our template", "Add the words in Poppins. Keep the picture away from the logo, and don't stretch it.") : null,
-      canQc ? step("Check it in Brand QC", "It tells you what to fix before you share it.", h("button", { class: "btn btn-ghost btn-sm", onclick: () => { S.qc.format = fm; S.qc.formatChosen = true; S.qc.checks = {}; S.qc.fileReport = null; go("qc"); } }, "Open Brand QC")) : null,
+      p.get === "design" && !html ? step("Get our template", social ? "The logo" + (fm === "square" || fm === "portrait" ? ", website and black strip are" : " is") + " already in the right place." : `Open it, then choose File → Download → ${fm === "slide" ? "Microsoft PowerPoint (.pptx)" : "Microsoft Word (.docx)"}.`, plTemplateBtn(fm)) : null,
+      step("Copy the prompt", "If something important is missing, the AI tool will ask you once.", copyBtn("btn-primary")),
+      p.get === "design" && html ? step("Paste it in your AI tool", "It writes the content. You don't need to attach anything.")
+        : p.get === "design" ? step("Paste it in your AI tool and attach the template", (use.fix ? "Attach your own file too. " : pic === "own" ? "Attach your photo too. " : "") + (social ? "ChatGPT, Gemini and Claude all let you attach files." : "Use one that can make files, such as ChatGPT, Gemini or Claude."))
+        : p.get === "picture" ? step(pic === "own" ? "Paste it in your AI picture tool and attach your photo" : "Paste it in your AI picture tool", "If you have a real Recykal photo, use that instead.") : step("Paste it in your AI tool", "Read what it writes, and check every name, date and number yourself."),
+      p.get === "design" && html ? step("Put it on our template", "Paste the answer in “Finish it here” below, then download the page and check it in Brand QC.")
+        : social && p.get === "picture" ? step("Put it on our template", "Use “Finish it here” below. Then check it in Brand QC.")
+        : social && p.get === "design" ? step("Check it in Brand QC", "It tells you what to fix before you share it. If the logo is missing or moved, use “Finish it here” below.", h("button", { class: "btn btn-ghost btn-sm", onclick: () => { S.qc.format = fm; S.qc.formatChosen = true; S.qc.checks = {}; S.qc.fileReport = null; go("qc"); } }, "Open Brand QC"))
+        : p.get === "picture" ? step("Add the picture to your file", "Keep it away from the logo, and don't stretch it.")
+        : p.get === "design" ? step("Check it in Brand QC", "It tells you what to fix before you share it.", h("button", { class: "btn btn-ghost btn-sm", onclick: () => { S.qc.format = fm; S.qc.formatChosen = true; S.qc.checks = {}; S.qc.fileReport = null; go("qc"); } }, "Open Brand QC")) : null,
     ].filter(Boolean);
-    const tip = p.get === "design" && social ? ["AI tools sometimes change the logo, the spelling or the size. If that happens, don't use that version. Choose “Only a picture” instead, and put the picture on our template yourself."]
+    const tip = p.get === "design" && social ? ["Look closely before you share it: spelling, faces, hands and bottles. If the picture looks wrong, ask the AI tool to make only the picture again."]
       : p.get === "picture" ? ["Never present an AI picture as a real Recykal site, person, client or machine."] : ["Read the result yourself before you share it. AI tools can get facts wrong."];
     tip.push("Don't paste private or client information into a public AI tool.");
     return [
       h("div", { class: "page-head" }, h("div", null, h("h2", null, h("span", { text: "Prompt " }), h("b", { text: "library" })),
         h("p", { text: "Ready-made prompts that already know our brand rules. Pick what you're making, copy the prompt and paste it in your AI tool." }))),
       h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", { text: "1. What are you making?" })),
-        h("div", { class: "formats", role: "group", "aria-label": "What are you making?" }, BRAND_PROMPTS.FORMATS.map((k) => h("button", { type: "button", class: "fmt", "aria-pressed": String(fm === k), onclick: () => { p.format = k; p.use = ""; delete p.f.length; render(); } },
+        h("div", { class: "formats", role: "group", "aria-label": "What are you making?" }, BRAND_PROMPTS.FORMATS.map((k) => h("button", { type: "button", class: "fmt", "aria-pressed": String(fm === k), onclick: () => { p.format = k; p.use = ""; delete p.f.length; delete p.f.pic; render(); } },
           h("div", { class: "art" }, FORMATS[k].tpl ? tplSvg(FORMATS[k].tpl) : k === "document" ? docThumb() : htmlThumb(64)), h("b", { text: FORMATS[k].name }), h("span", { text: FORMATS[k].size }))))),
       h("div", { class: "pl-layout" },
         h("div", { class: "pl-col" },
           h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", { text: "2. Pick an idea" }), h("span", { class: "sub", text: `${uses.length} for ${name.toLowerCase()}` })),
-            h("div", { class: "pl-ideas", role: "group", "aria-label": "Idea" }, uses.map((u) => h("button", { type: "button", class: "pl-idea", "aria-pressed": String(u.id === use.id), onclick: () => { p.use = u.id; delete p.f.length; render(); } }, h("b", { text: u.name }), h("span", { text: u.desc }))))),
+            h("div", { class: "pl-ideas", role: "group", "aria-label": "Idea" }, uses.map((u) => h("button", { type: "button", class: "pl-idea", "aria-pressed": String(u.id === use.id), onclick: () => { p.use = u.id; delete p.f.length; delete p.f.pic; render(); } }, h("b", { text: u.name }), h("span", { text: u.desc }))))),
           h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", { text: "3. Fill in what you know" }), h("span", { class: "sub", text: "Optional" })),
-            field("topic", "What is it about?", "One line is enough"),
-            p.get === "picture" ? null : field("details", "Details", use.ask, true),
+            use.fields && !use.keepTopic ? null : field("topic", "What is it about?", "One line is enough"),
+            ...pairs((p.get === "picture" ? (use.fields || []).slice(0, use.keepTopic ? 0 : 1) : use.fields || []).map(([k, l, hint, o]) => [o && (o.big || o.opts), o && o.opts ? select(k, l, o.opts) : field(k, l, hint, o && o.big)])),
+            p.get === "design" && !html ? select("pic", "What kind of picture?", [["photo", "Realistic photo"], ["own", "A real photo I have"], ["steps", "Simple icons that show steps"]], pic, true) : null,
+            p.get !== "words" && pic === "photo" && !(html && p.get === "design") ? field("scene", "What should the photo show?", BRAND_PROMPTS.sceneOf({ use, product: p.f.product, fields: p.f }), true) : null,
+            p.get === "picture" && pic !== "steps" ? null : field("details", use.fields && !use.keepTopic ? "Anything else?" : "Details", use.ask, true),
             p.get === "picture" ? null : h("div", { class: "pl-two" }, field("audience", "Who is it for?", "For example: brand managers"), field("cta", "What should they do next?", "For example: write to us")),
-            h("div", { class: "pl-two" }, select("product", "Is it about one product?", [["", "No, Recykal in general"]].concat(BRAND.products.map((x) => [x.name, x.name]))),
+            h("div", { class: "pl-two" }, select("product", "Is it about one product?", [["", "No, Recykal in general"]].concat(BRAND.products.map((x) => [x.name, x.name])), "", true),
               countOpts && p.get !== "picture" ? select("length", fm === "slide" ? "How many slides?" : "How many pages?", countOpts) : null))),
         h("div", { class: "pl-col" },
           h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", { text: "4. Your prompt" }), copyBtn("btn-primary")),
@@ -1998,7 +2101,8 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
             text),
           h("div", { class: "card" }, h("h3", { style: "font-size:14.5px;font-weight:600", text: "How to use it" }),
             h("ol", { class: "pl-steps" }, steps.map((x, i) => h("li", null, h("span", { class: "n", "aria-hidden": "true", text: i + 1 }), h("div", null, h("b", { text: x.t }), h("p", { text: x.d }), x.acts.length ? h("div", { class: "actions" }, ...x.acts) : null)))),
-            h("div", { class: "notice" }, tip.map((t) => h("div", { text: t })))))),
+            h("div", { class: "notice" }, tip.map((t) => h("div", { text: t })))),
+          (social && p.get !== "words" && !(pic === "steps" && p.get === "picture")) || (html && p.get === "design") ? finishCard(fm, p.get) : null)),
     ];
   }
 
