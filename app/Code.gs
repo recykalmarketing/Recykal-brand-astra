@@ -64,7 +64,7 @@ const BRAND = (() => {
     { id: "T3", g: "type", sev: "minor", m: true, t: "No faux styling", d: "No all-caps paragraphs, underlines for emphasis, outlined, shadowed or stretched type.", ref: "p.22" },
 
     { id: "Y1", g: "layout", sev: "critical", m: true, f: ["slide", "square", "portrait", "story", "landscape", "document", "other"], t: "Right size and ratio", d: "Presentation 16:9 (1920×1080) · post 1080×1080 · portrait 1080×1350 · story 1080×1920 · banner 1920×1080 · brand document A4 portrait (US Letter accepted).", ref: "p.23–26" },
-    { id: "Y2", g: "layout", sev: "major", m: true, f: ["slide"], t: "Master deck structure", d: "Cover on black with the full logo and tagline; content slides with the title at the top left (and the Recykal mark top-right where the layout has it); a closing “Thank You!” slide with www.recykal.com, marketing@recykal.com and +91 7799996255.", ref: "Deck 1, 2–16, 17" },
+    { id: "Y2", g: "layout", sev: "major", m: true, f: ["slide"], t: "Master deck structure", d: "Cover on black (or a dark photo) with the full logo and tagline; content slides with the title at the top left (and the Recykal mark top-right where the layout has it); a closing “Thank You!” slide with www.recykal.com, marketing@recykal.com and +91 7799996255.", ref: "Deck 1, 2–16, 17" },
     { id: "Y3", g: "layout", sev: "major", m: true, f: ["slide", "document", "html"], t: "Footer on every page", d: `Slides: “Private & Confidential” bottom-left and “© ${year}, All rights reserved” bottom-right. Documents: “Private & Confidential I © ${year}, All rights reserved” bottom-left and www.recykal.com bottom-right. Always the current year.`, ref: "Deck 1–16" },
     { id: "Y4", g: "layout", sev: "minor", m: true, f: ["slide", "document"], t: "Template corner shapes", d: "The green diagonal top-left and purple diagonal bottom-right from the master deck; no extra decorative shapes.", ref: "Deck 2–16" },
     { id: "Y5", g: "layout", sev: "critical", m: true, hold: true, f: DIGITAL, t: "Social media template", d: "Built on the official template. Posts: logo with tagline top-left, 50 px from the edges; www.recykal.com bottom-left, lined up with the logo; under it the black strip, 10 px thick and as wide as the logo, touching the bottom edge; no divider lines in the footer. The centred version has the logo at the top centre, the website at the bottom centre and no strip. Stories and banners: logo with tagline top-left, 100 px (story) or 60 px (banner) from the edges.", ref: "Social Media Template" },
@@ -99,10 +99,10 @@ const BRAND = (() => {
   const facts = [
     ["Mission", "Drive behavioural change for 1 billion people towards responsible waste management", "Deck 2, 4"],
     ["Funding", "$68M+ raised to date, the only figure to use", "Deck 3"],
-    ["Material channelised", "Over 3 million MT", "Deck 5"],
+    ["Material channelised", "Over 4.5 million MT", "Deck 5"],
     ["Ecosystem", "650+ brands · 675+ recyclers & co-processors · 5000+ service providers & aggregators", "Deck 5"],
     ["Enterprises", "Trusted sustainability partner of 600+ enterprises", "Deck 2"],
-    ["Impact", "94,50,000+ MT CO₂ eq mitigated · 7,80,00,000+ m³ water · 1,50,00,000+ MWh electricity · 84,00,000+ MT coal saved", "Deck 5"],
+    ["Impact", "1,42,50,000+ MT CO₂ eq mitigated · 11,75,00,000+ m³ water · 2,25,00,000+ MWh electricity · 1,25,00,000+ MT coal saved", "Deck 5"],
     ["DRS", "India's first digital DRS, Digital India Awards 2022, deployed at Kedarnath, Uttarakhand", "Deck 7"],
     ["DRS Platform", "2x faster returns · 85% lower infra cost · 100% fraud prevention", "Deck 8"],
     ["Retearn", "9 design rights · 4* patent rights · 2 countries · 3 Indian states · ~90% collection rate · 1 Cr+ bottles collected · fastest 1 million collection in the Himalayan region in 53 days", "Deck 9"],
@@ -119,12 +119,32 @@ const BRAND = (() => {
     { re: claim("recyclers"), ok: 675, say: "675+ recyclers & co-processors", ref: "Deck 5" },
     { re: claim("service providers|aggregators"), ok: 5000, say: "5000+ service providers & aggregators", ref: "Deck 5" },
     { re: claim("enterprises"), ok: 600, say: "600+ enterprises", ref: "Deck 2" },
-    { re: /(\d[\d.]*)\s*(?:million|mn|m)\s*\+?\s*(?:MT|metric tonnes|tonnes|tons)\b/gi, ok: 3, say: "over 3 million MT channelised", ref: "Deck 5" },
-    // Indian digit grouping, e.g. "7,00,000 MT" or "30,00,000+ MT": counts below the approved 3 million are out of date.
-    { re: /\b(\d{1,2},\d{2},\d{2},\d{3}|\d{1,2},\d{2},\d{3})\s*\+?\s*(?:MT|metric tonnes|tonnes|tons)\b(?!\s*(?:of\s+)?CO)/gi, ok: 3000000, atLeast: true, say: "over 3 million MT (30,00,000+ MT) channelised", ref: "Deck 5" },
+    // Tonnes of coal or CO₂ are impact figures, checked further down.
+    { re: /(\d[\d.]*)\s*(?:million|mn|m)\s*\+?\s*(?:MT|metric tonnes|tonnes|tons)\b(?!\s*(?:of\s+)?(?:CO(?:₂|2|,|e\b|\s*eq)|carbon|coal))/gi, ok: 4.5, say: "over 4.5 million MT channelised", ref: "Deck 5" },
+    // Indian digit grouping, e.g. "7,00,000 MT" or "30,00,000+ MT": counts below the approved 4.5 million are out of date.
+    { re: /\b(\d{1,2},\d{2},\d{2},\d{3}|\d{1,2},\d{2},\d{3})\s*\+?\s*(?:MT|metric tonnes|tonnes|tons)\b(?!\s*(?:of\s+)?(?:CO(?:₂|2|,|e\b|\s*eq)|carbon|coal))/gi, ok: 4500000, atLeast: true, say: "over 4.5 million MT (45,00,000+ MT) channelised", ref: "Deck 5" },
     { re: /(\d[\d.]*)\s*(?:cr|crore)\s*\+?\s*bottles\b/gi, ok: 1, say: "1 Cr+ bottles collected", ref: "Deck 9" },
     { re: /~?\s?(\d+)\s*%\s*collection rate/gi, ok: 90, say: "~90% collection rate", ref: "Deck 9" },
+    { re: /(\d+)\s*%\s*lower infra(?:structure)? costs?\b/gi, ok: 85, say: "85% lower infra cost", ref: "Deck 8" },
+    { re: /(\d+)\s*%\s*fraud prevention\b/gi, ok: 100, say: "100% fraud prevention", ref: "Deck 8" },
+    { re: /(\d[\d.]*)\s*[x×]\s*faster returns\b/gi, ok: 2, say: "2x faster returns", ref: "Deck 8" },
+    { re: /(\d+)\s*design rights\b/gi, ok: 9, say: "9 design rights", ref: "Deck 9" },
+    { re: /(\d+)\s*\*?\s*patent rights\b/gi, ok: 4, say: "4* patent rights", ref: "Deck 9" },
+    { re: /fastest 1 million[^.]{0,60}?\bin\s+(\d+)\s*days\b/gi, ok: 53, say: "Fastest 1 million collection in the Himalayan region in 53 days", ref: "Deck 9" },
   ];
+  // Impact figures (Deck 5), written in full ("1,42,50,000+ MT") or in words ("14.25 million MT", "1.42 Cr MT"). Only a number of
+  // about the same size is taken for our total, so one client's "500 MT of coal" or a national figure isn't flagged.
+  const AMOUNT = "(\\d[\\d,]*(?:\\.\\d+)?)\\s*(million|mn|crores?|cr|lakhs?)?\\s*\\+?\\s*", TONNES = "(?:MT|metric tonnes|tonnes|tons)\\s*(?:of\\s+)?";
+  const SCALE = { m: 1e6, c: 1e7, l: 1e5 };
+  const impact = [
+    { re: new RegExp(AMOUNT + TONNES + "(?:CO(?:₂|2|,|e\\b|\\s*eq)|carbon)", "gi"), ok: 14250000, say: "1,42,50,000+ MT of CO₂ eq mitigated" },
+    { re: new RegExp(AMOUNT + "(?:m³|m3|cubic met(?:re|er)s?)", "gi"), ok: 117500000, say: "11,75,00,000+ m³ of water saved" },
+    { re: new RegExp(AMOUNT + "MWh", "gi"), ok: 22500000, say: "2,25,00,000+ MWh of electricity saved" },
+    { re: new RegExp(AMOUNT + TONNES + "coal", "gi"), ok: 12500000, say: "1,25,00,000+ MT of coal saved" },
+  ];
+  // Figures from the earlier deck, known by the number and its unit: on a slide the label is often in another row.
+  const oldFigures = [["94,50,000", "MT", 0], ["7,80,00,000", "M", 1], ["1,50,00,000", "MWh", 2], ["84,00,000", "MT", 3]]
+    .map(([n, unit, i]) => ({ n, i, re: new RegExp("(?<![\\d,])" + n + "\\s*\\+?\\s*" + unit, "i") }));
 
   const MARKET = /\brecykal\.?\s?market\b|\bmarketplace\b/i;
   // Copy rules. Each hit points at a rule; "tip" hits are shown but never fail a rule. "when": the text must match it.
@@ -196,7 +216,21 @@ const BRAND = (() => {
       fc.re.lastIndex = 0; let m; const seen = {};
       while ((m = fc.re.exec(text))) {
         const n = num(m[1] || m[2]); if (!n || n === fc.ok || (fc.atLeast && n >= fc.ok) || seen[m[0]]) continue; seen[m[0]] = 1;
-        out.push({ r: "W3", sev: "error", quote: m[0].trim(), msg: `The right number is “${fc.say}”. Use it exactly like that.` });
+        out.push({ r: "W3", sev: "error", quote: m[0].trim(), msg: `Change “${m[0].trim()}” to “${fc.say}”.` });
+      }
+    });
+    const flagged = {};
+    oldFigures.forEach((o) => {
+      if (!o.re.test(text)) return; flagged[o.n] = 1;
+      out.push({ r: "W3", sev: "error", quote: o.n, msg: `Change “${o.n}” to “${impact[o.i].say}”.` });
+    });
+    impact.forEach((im) => {
+      im.re.lastIndex = 0; let m;
+      while ((m = im.re.exec(text))) {
+        const n = num(m[1]) * (m[2] ? SCALE[m[2][0].toLowerCase()] : 1), off = n / im.ok;
+        // One of our other approved impact figures next to this label is a slide read row by row, not a mistake.
+        if (off < 0.3 || off > 3 || flagged[m[1]] || impact.some((x) => Math.abs(n / x.ok - 1) <= 0.005)) continue; flagged[m[1]] = 1;
+        out.push({ r: "W3", sev: "error", quote: m[0].trim(), msg: `Change “${m[0].trim()}” to “${im.say}”.` });
       }
     });
     if (opts.audience !== "Internal") {
@@ -286,7 +320,7 @@ const BRAND = (() => {
       if (ruleById[id].f.indexOf(format) < 0) return;
       const fails = hits.filter((x) => x.r === id && x.sev !== "tip");
       if (fails.length) m[id] = { status: "fail", evidence: "We found " + joinWords(fails.slice(0, 6).map((x) => x.quote ? `“${x.quote}”` : x.msg)) + " in the text.", where: (m[id] && m[id].where) || "",
-        fix: fails.slice(0, 4).map((x) => x.msg).filter((v, i, a) => a.indexOf(v) === i).join(" ") };
+        fix: fails.slice(0, 6).map((x) => x.msg).filter((v, i, a) => a.indexOf(v) === i).join(" ") };
       else if (!m[id] && id !== "W9" && id !== "Y3" && String(text || "").trim()) m[id] = { status: "pass", evidence: "Nothing wrong in the text.", where: "", fix: "" };
     });
     return hits;

@@ -281,18 +281,20 @@ const BRAND_CHECK = (() => {
       const ops = await page.getOperatorList();
       const view = page.view; const pw = view[2] - view[0], ph = view[3] - view[1];
       let ctm = [1, 0, 0, 1, 0, 0]; const stack = []; let fill = "#000000"; let box = null; const fillArea = {}, textColour = {}; let linkText = 0;
+      let ink = { mode: 0, fill: "#000000", line: "#000000" }; const inks = [];   // how text is drawn right now, for spotting outlined text
       const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
       const pt = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
       const hexOf = (a) => typeof a[0] === "string" ? a[0].toUpperCase() : toHex(a[0], a[1], a[2]);
       const stopsOf = (ir) => Array.isArray(ir) && (ir[0] === "RadialAxial" || ir[0] === "Mesh") ? (Array.isArray(ir[3]) ? ir[3].map((s) => String(s[1]).toUpperCase()).filter((s) => /^#[0-9A-F]{6}$/.test(s)) : []) : null;
       for (let k = 0; k < ops.fnArray.length; k++) {
         const fn = ops.fnArray[k], a = ops.argsArray[k];
-        if (fn === O.save) stack.push(ctm);
-        else if (fn === O.restore) ctm = stack.pop() || ctm;
+        if (fn === O.save) { stack.push(ctm); inks.push(Object.assign({}, ink)); }
+        else if (fn === O.restore) { ctm = stack.pop() || ctm; ink = inks.pop() || ink; }
         else if (fn === O.transform) ctm = mul(ctm, a);
         else if (fn === O.paintFormXObjectBegin) { stack.push(ctm); if (a && a[0]) ctm = mul(ctm, a[0]); }
         else if (fn === O.paintFormXObjectEnd) ctm = stack.pop() || ctm;
-        else if (fn === O.setFillRGBColor) fill = hexOf(a);
+        else if (fn === O.setFillRGBColor) fill = ink.fill = hexOf(a);
+        else if (fn === O.setStrokeRGBColor) ink.line = hexOf(a);
         else if ((fn === O.setFillColorN || fn === O.setStrokeColorN) && a) { const s = stopsOf(a); if (s) pg.gradients.push({ stops: s }); }
         else if (fn === O.shadingFill && a) { const s = stopsOf(a[0]); if (s) pg.gradients.push({ stops: s }); }
         else if (fn === O.constructPath) box = a && a[2] ? a[2] : null;
@@ -302,9 +304,11 @@ const BRAND_CHECK = (() => {
           const area = Math.max(0, Math.min(1, ((Math.min(Math.max(...xs), view[2]) - Math.max(Math.min(...xs), view[0])) * (Math.min(Math.max(...ys), view[3]) - Math.max(Math.min(...ys), view[1]))) / (pw * ph)));
           fillArea[fill] = (fillArea[fill] || 0) + area; box = null;
         }
-        else if (fn === O.setTextRenderingMode && a && [1, 2, 5, 6].includes(a[0])) pg.outlineText++;
+        else if (fn === O.setTextRenderingMode && a) ink.mode = a[0];
         else if ((fn === O.showText || fn === O.showSpacedText) && a && a[0] && a[0].filter) {
           const str = a[0].filter((g) => g && g.unicode).map((g) => g.unicode).join("");
+          // Outline only, or an outline in another colour. An outline in the text's own colour just makes a missing bold letter (the ₂ in CO₂) look bold.
+          if (str.trim() && (ink.mode === 1 || ink.mode === 5 || ((ink.mode === 2 || ink.mode === 6) && ink.line !== ink.fill))) pg.outlineText++;
           if (/www\.|@|https?:/i.test(str)) linkText++;                 // hyperlinks keep the app's link colour; not a design colour
           else { const n = str.replace(/\s/g, "").length; textColour[fill] = (textColour[fill] || 0) + n; }
         }
@@ -962,13 +966,15 @@ const BRAND_CHECK = (() => {
     // A full-picture slide (a campaign photo or section opener, as in the Recykal deck) carries its own layout: no inner-slide title, mark or corner accents.
     const photoSlide = (pg) => pg.bgPicture || pg.raster >= 0.7 || pg.images.some((im) => !im.inherited && (im.vis != null ? im.vis : im.w * im.h) >= 0.5);
     const inner = (n >= 3 ? pages.slice(1, -1) : n === 2 ? pages.slice(1) : pages).filter((pg) => !photoSlide(pg));
+    const darkShare = (px) => { let hit = 0, all = 0; for (let i = 0; i < px.data.length; i += 16) { all++; if (0.3 * px.data[i] + 0.59 * px.data[i + 1] + 0.11 * px.data[i + 2] < 90) hit++; } return hit / Math.max(1, all); };
     if (isSlides) {
       const probs = []; let unsure = false;
       if (n >= 2) {
         const c = pages[0]; let black = null;
         if (doc.kind === "pptx") black = c.bgPicture ? null : c.bg ? lightness(c.bg) < 15 : null;
-        else if (c.px) { const rg = region(c.px, 0, 0, 1, 1); black = rg ? lightness(rg.bg) < 15 : null; }
-        if (black === false) probs.push(`the cover (${label(c)}) should have a black background`); if (black === null) unsure = true;
+        else if (c.px) { const rg = region(c.px, 0, 0, 1, 1); black = rg ? lightness(rg.bg) < 15 : null;
+          if (black === false && photoSlide(c)) black = darkShare(c.px) >= 0.7; }   // a dark photo cover, as in the 2026 company deck
+        if (black === false) probs.push(`the cover (${label(c)}) should be black, or a dark photo`); if (black === null) unsure = true;
       }
       if (n >= 3 && doc.textKnown) {
         const last = pages[n - 1]; const t = pageText(last);
@@ -986,7 +992,7 @@ const BRAND_CHECK = (() => {
       // The small mark top-right is optional: the 2026 Brand Deck Template's content slides don't carry it (the brand team checks the logo by eye).
       facts.markMissing = noMark;
       if (probs.length) set("Y2", "fail", probs.map(cap).join(". ") + ".", "", "Copy your content into the Recykal Brand Deck Template. It has the black cover, the title in the right place and the “Thank You!” slide.");
-      else if (!unsure && (doc.textKnown || n === 1)) set("Y2", n === 1 && !doc.textKnown ? "unsure" : "pass", n === 1 ? doc.textKnown ? "The title is at the top left." : "We can't read where the title is in a picture. Check it by eye." : "Black cover, titles at the top left and a “Thank You!” slide at the end.");
+      else if (!unsure && (doc.textKnown || n === 1)) set("Y2", n === 1 && !doc.textKnown ? "unsure" : "pass", n === 1 ? doc.textKnown ? "The title is at the top left." : "We can't read where the title is in a picture. Check it by eye." : "Dark cover, titles at the top left and a “Thank You!” slide at the end.");
 
       if (doc.textKnown) {
         const missing = (n >= 3 ? pages.slice(0, -1) : pages).filter((pg) => { const t = pageText(pg); return !(/Private\s*(&|and)\s*Confidential/i.test(t) && /©\s*\d{4}/.test(t)); }).map((pg) => pg.slide || pg.n);
