@@ -37,7 +37,7 @@ const BRAND_PROMPTS = (() => {
   const PRODUCT_INFO = {
     "Recykal.Market": { what: "Recykal.Market is a verified B2B marketplace for recyclable materials.", facts: ["Recykal.Market", "Recykal.Market (website)"], scenes: ["a buyer in a plain shirt checking a pressed bale of clear plastic bottles in a tidy Indian warehouse, with more bales stacked behind", "an Indian warehouse owner and a buyer talking beside sorted bales of plastic, one of them holding a phone", "a truck being loaded with neatly tied bales of cardboard at an Indian recycling yard in the morning"] },
     "EPR Platform": { what: "The EPR Platform helps brands meet their Extended Producer Responsibility (EPR) targets.", facts: GENERAL, scenes: ["an Indian manager at an office desk comparing a printed report with a few empty product packs: a bottle, a pouch and a tub", "three Indian colleagues in office clothes going through a printed report around a table with sample packs on it", "sorted plastic packaging on a conveyor belt at an Indian recycling plant, with a worker in gloves checking it"] },
-    dDRS: { what: "dDRS is Recykal's digital Deposit Refund System (DRS): people pay a small deposit with a product and get it back when they return the empty pack.", facts: ["DRS", "DRS Platform"], scenes: ["a close view of a person's hand giving an empty clear plastic bottle to a shopkeeper over the counter of a small Indian shop", "an Indian family on a hill-town street handing their empty bottles to a smiling worker at a simple collection counter", "a clean Indian hill-town market street in the morning, with a crate of empty bottles outside a small shop"] },
+    dDRS: { what: "dDRS is Recykal's digital Deposit Refund System (DRS): people pay a small deposit with a product and get it back when they return the empty pack.", facts: ["DRS", "DRS Platform"], scenes: ["a customer handing one empty clear plastic bottle to a shopkeeper in an ordinary shirt, over the clean counter of a small Indian shop, both of them seen from the side. Behind them, out of focus, are shelves with plain glass jars", "an Indian family on a hill-town street handing their empty bottles to a smiling worker at a simple collection counter", "a clean Indian hill-town market street in the morning, with a crate of empty bottles outside a small shop"] },
     Retearn: { what: "Retearn is Recykal's hardware arm. It makes machines that take back empty bottles and cans.", facts: ["Retearn"], scenes: ["a close view of two hands holding a clean empty plastic bottle and an aluminium can at an Indian railway station", "a young Indian traveller with a backpack holding an empty bottle, about to return it, on a busy station platform", "a crate full of clean empty bottles and cans on a station platform in India, in soft morning light"] },
     Restyle: { what: "Restyle is a Recykal product.", facts: GENERAL, scenes: ["two hands sorting folded used clothes by colour on a wooden table in India", "Indian women workers sorting used clothes at long tables in a bright, airy hall", "neat stacks of folded used clothes and fabric on shelves in an Indian sorting centre"] },
     "Rethink+": { what: "Rethink+ is Recykal's awareness programme.", facts: GENERAL, scenes: ["Indian school students in uniform putting a paper cup and a banana peel into two separate bins while a teacher watches", "a trainer showing a group of Indian adults how to sort dry and wet waste at a community meeting", "two clean, separate waste bins in the courtyard of an Indian school"] },
@@ -49,7 +49,7 @@ const BRAND_PROMPTS = (() => {
   const SLOT = { explain: 1, process: 0, event: 1, people: 1, hiring: 1, day: 1, training: 1, news: 2, cover: 2, report: 2, case: 2 };
   // What the brief talks about → the real thing to photograph. The first match wins.
   const TOPIC_SCENES = [
-    [/\bRDF\b|refuse[- ]derived|cement|co-?process|\bAFR\b|alternative fuel/i, "a wide view of a working Indian cement plant with its tall towers, and shredded dry waste being unloaded from a truck in front"],
+    [/\bRDF\b|refuse[- ]derived|cement|co-?process|\bAFR\b|alternative fuel/i, "one clean, even heap of dry shredded fuel under a high, open-sided shed roof at an Indian cement plant. The fuel is light and fluffy: small flakes of paper, cloth and plastic, each about the size of a coin. A worker in a helmet checks a handful of it, and the tall cement tower stands behind in daylight"],
     [/e-?waste|electronic/i, "sorted old electronics in an Indian recycling facility: circuit boards, phones and computers in separate crates, with a technician in gloves checking one"],
     [/batter(y|ies)/i, "used car and phone batteries sorted in open crates at an Indian recycling facility, with a worker in thick gloves placing one in a crate"],
     [/tyres?\b|tires?\b/i, "tall, neat stacks of used tyres in an Indian recycling yard, with a worker in a safety vest checking them"],
@@ -58,14 +58,16 @@ const BRAND_PROMPTS = (() => {
     [/bulk (waste|consumer)|\bE?BWGR?\b|SWM rules|solid waste/i, "a waste collection truck outside a modern Indian office campus, with four clean, colour-coded bins lined up in front"],
     [/scrap|metal|steel|aluminium|copper/i, "sorted metal scrap in separate piles at an Indian recycling yard, with a loader working behind"],
     [/paper|cardboard|carton/i, "neatly tied bales of cardboard stacked in an Indian recycling warehouse, with a worker checking one"],
-    [/deposit|\bDRS\b|refund|return (your|the|empty)|empty bottles?/i, "a close view of a person's hand giving an empty clear plastic bottle to a shopkeeper over the counter of a small Indian shop"],
+    [/deposit|\bDRS\b|refund|return (your|the|empty)|empty bottles?/i, "a customer handing one empty clear plastic bottle to a shopkeeper in an ordinary shirt, over the clean counter of a small Indian shop, both of them seen from the side. Behind them, out of focus, are shelves with plain glass jars"],
     [/\bEPR\b|producer responsibility|CPCB|complian|annual return|filing|deadline/i, "an Indian compliance manager working on a laptop at an office desk, with a printed report and a few empty product packs beside it"],
     [/plastic|\bPET\b|bottle|packag/i, "large bales of sorted clear plastic bottles in an Indian recycling plant, with a worker in gloves and a safety vest checking one"],
     [/event|webinar|conference|summit|workshop|training/i, "Indian men and women at a bright conference hall, listening to a speaker"],
   ];
+  const FIELD_ROLE = /field|plant|site|warehouse|logistic|collection|driver|operator|supervisor|facility/i;
   /** The scene for the photo: what the person typed, else one that fits the topic, the product or the idea. */
   function sceneOf(use, f, pr) {
     const own = clean(f.scene); if (own) return own;
+    if (use.id === "hiring" && FIELD_ROLE.test(clean(f.hiRole))) return "an Indian manager with a clipboard talking to two workers beside neat bales of cardboard at a recycling yard, in morning light";
     const about = [f.topic, f.details, f.neWhat, f.daWhich].map(clean).join(" "), hit = !PEOPLE_FIRST.includes(use.id) && TOPIC_SCENES.find(([re]) => re.test(about)); if (hit) return hit[1];
     const info = pr && PRODUCT_INFO[pr.name];
     return info ? info.scenes[SLOT[use.id] || 0] : use.scene || DEFAULT_SCENES[SLOT[use.id] || 0];
@@ -75,7 +77,7 @@ const BRAND_PROMPTS = (() => {
   // area: where the picture goes; free: the space the design may use (px). Positions match the official templates.
   const F = {
     square: { what: "a social media post", size: "1080 × 1080 px (square, 1:1)", file: "Recykal_Social_1080x1080.png", free: "from 50 to 1030 px across, and from 190 to 950 px down", head: "76 to 92 px", sub: "32 to 38 px",
-      template: ["Recykal logo with its tagline: top left, 50 px from the left and top edges, 227 px wide", `${web}: bottom left, in line with the logo`, "Black strip: bottom left, 227 px wide and 10 px thick, touching the bottom edge"], photo: [50, 450, 1030, 500], text: [50, 190, 980, 240], pic: "about twice as wide as it is tall (2:1)", shape: "2:1, wide", words: [8, 20] },
+      template: ["Recykal logo with its tagline: top left, 50 px from the left and top edges, 227 px wide", `${web}: bottom left, in line with the logo`, "Black strip: bottom left, 227 px wide and 10 px thick, touching the bottom edge"], photo: [50, 450, 1030, 500], text: [50, 190, 980, 240], pic: "wide (16:9)", shape: "16:9, wide", words: [8, 20] },
     portrait: { what: "a portrait social media post", size: "1080 × 1350 px (4:5)", file: "Recykal_Portrait_1080x1350.png", free: "from 50 to 1030 px across, and from 190 to 1220 px down. Keep the main message between 190 and 1160 px so it still shows in the profile grid", head: "84 to 100 px", sub: "34 to 40 px",
       template: ["Recykal logo with its tagline: top left, 50 px from the left and top edges, 227 px wide", `${web}: bottom left, in line with the logo`, "Black strip: bottom left, 227 px wide and 10 px thick, touching the bottom edge"], photo: [50, 540, 1030, 680], text: [50, 205, 980, 310], pic: "one and a half times as wide as it is tall (3:2)", shape: "3:2, wide", words: [9, 25] },
     story: { what: "a story or reel cover", size: "1080 × 1920 px (9:16)", file: "Recykal_Story_1080x1920.png", free: "from 100 to 980 px across, and from 300 to 1640 px down. App buttons cover the top and bottom 250 px, so keep your text out of there. The logo is the only thing that stays at the top", head: "96 to 116 px", sub: "42 to 48 px",
@@ -185,10 +187,24 @@ const BRAND_PROMPTS = (() => {
   // ---------- pictures: realistic photos first, simple icons only for a process ----------
   const picOf = (use, f) => ({ photo: 1, own: 1, steps: 1 })[f.pic] ? f.pic : use.pic || "photo";
   const PHOTO_LOOK = ["It must look like a real photo from a news story. Not a drawing, vector art, cartoon, 3D picture, icon or poster.", "Camera: 35 mm lens at eye level, natural daylight, normal colours, the subject sharp and the background slightly soft.",
-    "People: ordinary Indian people in everyday clothes, busy with what they are doing and not posing. Real skin, correct faces, and hands with five fingers. Workers wear gloves and a safety vest.",
-    "Things: true size and shape. Bottles are empty, lightly used and without labels. Each pile holds one kind of material."];
-  const PHOTO_OUT = ["No words, letters, numbers, signs, logos or watermarks anywhere in the photo.", "No made-up machine. If one of our machines must be seen, ask me for a real photo of it.", "No dirty or sad scenes, no children working, no famous people.", "No glow, colour filter or blur effect, and no floating leaves, globes or recycling symbols."];
+    "People: ordinary Indian people in everyday clothes, busy with what they are doing and not posing. Real skin, correct faces, and hands with five fingers.",
+    "Things: true size and shape. Only show things that belong in that place."];
+  const RECYCLING = /recycling (plant|centre|yard|facility|warehouse)|sorting|scrap|bales?\b|cement|warehouse|storage yard|conveyor|collection (truck|counter)|waste collector|workbench|\bworkers?\b/i;
+  const NO_VEST = /\b(office|shop|shopkeeper|school|home|family|front door|hall|conference|station|meeting|workshop|teacher|trainer|audience)\b/i;
+  /** The photo rules that fit this scene: a shopkeeper doesn't wear a safety vest, and a meeting table has no bottles on it. No scene: the rules for any photo. */
+  function photoLook(scene) {
+    const t = scene || "", site = RECYCLING.test(t), out = PHOTO_LOOK.slice();
+    out.push(t && !site && NO_VEST.test(t) ? "Clothes: what people really wear in that place. Nobody wears gloves, a helmet or a safety vest." : "Clothes: only people who work with waste wear gloves and a safety vest. Shopkeepers, office staff, customers and families wear their normal clothes.");
+    if (!t || /bottle/i.test(t)) out.push("Bottles: empty, clean, see-through and without labels.");
+    else if (!site && !/pack|can\b|bin|waste|cup/i.test(t)) out.push("Don't add bottles, plastic or waste. This photo doesn't need them.");
+    if (!t || /bale|stack|sorted|heap|pile|crate/i.test(t)) out.push("Each pile or bale holds one kind of material, kept neat.");
+    return out;
+  }
+  const PHOTO_OUT = ["No words, letters, numbers, signs or logos anywhere in the photo. Papers, screens, packs and shelves show no printing that can be read.", "No made-up machine. If one of our machines must be seen, ask me for a real photo of it.", "No dirty or sad scenes, no children working, no famous people.", "No glow, colour filter or blur effect, and no floating leaves, globes or recycling symbols."];
   const ICON_LOOK = ["Simple outline icons, all in one style, one line thickness and one brand colour.", "One icon per step, up to 4 words under it, with a thin plain arrow between the steps.", "Show the real thing in each step: a bottle, a hand, a shop, a coin. No cartoon people."];
+  const DEPOSIT = /deposit|\bd?DRS\b|refund/i;
+  /** What each icon must show for a deposit refund, so nobody draws a dustbin. */
+  const depositSteps = (use, f, pr) => DEPOSIT.test([f.topic, f.details, pr && pr.name].map(clean).join(" ")) ? "For a deposit refund, draw it like this. Buy: a bottle and a coin. Return: a hand giving the empty bottle over a shop counter. Refund: a coin going back into a hand. Never draw a bin." : null;
   const OWN_PHOTO = "Use my photo as it is. You can crop it. Don't redraw it, and don't change the face, clothes, machine or place. Don't add or remove anything.";
   const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const stop = (s) => /[.!?]$/.test(s) ? s : s + ".";
@@ -196,9 +212,9 @@ const BRAND_PROMPTS = (() => {
   /** For files with many pictures (slides, documents, carousels): how many are photos, and what they look like. */
   function manyPictures(use, f, pr, unit) {
     const k = picOf(use, f);
-    if (k === "steps") return ["Use simple icons, not photos."].concat(ICON_LOOK);
+    if (k === "steps") return ["Use simple icons, not photos."].concat(ICON_LOOK, depositSteps(use, f, pr) || []);
     return [k === "own" ? `I have attached my own photos. Use them first. ${OWN_PHOTO}` : null, `At least 8 out of 10 pictures are realistic photos. Only a process or a list of steps is drawn, with simple outline icons in one style and one colour.`,
-      `Make a new photo for each ${unit} that needs one, showing what that ${unit} says. For example: ${stop(sceneOf(use, f, pr))}`].filter(Boolean).concat(PHOTO_LOOK, PHOTO_OUT);
+      `Make a new photo for each ${unit} that needs one, showing what that ${unit} says. For example: ${stop(sceneOf(use, f, pr))}`].filter(Boolean).concat(photoLook(), PHOTO_OUT);
   }
 
   function designSocial(format, use, f, pr) {
@@ -212,8 +228,8 @@ const BRAND_PROMPTS = (() => {
       b.text,
       block("How to make it, in this order", how.map((x, i) => `${i + 1}. ${x}`).join("\n") + "\nDon't ask a picture tool to draw the whole design. It changes the logo, the size and the spelling."),
       block("Our template (attached)", `I have attached our template, ${F0.file}. It is a white ${px} page with black parts on it. Use it at full size as the background${use.many ? " of every page" : ""}. These parts are already on it. Don't move, resize, recolour, redraw or cover them, and don't add them again:\n` + bullets(F0.template)),
-      pic === "steps" ? block("Icons", ICON_LOOK) : pic === "own" ? block("The photo", [OWN_PHOTO, "Never make up a face or a person. If I don't send a photo, leave a plain light grey #F5F5F7 box in its place."])
-        : use.many ? block("The photos", manyPictures(use, f, pr, "page")) : block("The photo", [`Show: ${stop(sceneOf(use, f, pr))}`, "If this doesn't fit the brief, show a real moment that does."].concat(PHOTO_LOOK, PHOTO_OUT)),
+      pic === "steps" ? block("Icons", ICON_LOOK.concat(depositSteps(use, f, pr) || [])) : pic === "own" ? block("The photo", [OWN_PHOTO, "Never make up a face or a person. If I don't send a photo, leave a plain light grey #F5F5F7 box in its place."])
+        : use.many ? block("The photos", manyPictures(use, f, pr, "page")) : block("The photo", [`Show: ${stop(sceneOf(use, f, pr))}`, "If this doesn't fit the brief, show a real moment that does."].concat(photoLook(sceneOf(use, f, pr)), PHOTO_OUT)),
       block("Layout", [`Keep all text and icons inside this space: ${F0.free}.${pic === "steps" ? "" : " Only the photo may touch the right edge."}`, use.look, pic === "steps" ? null : `Text goes here: ${at(F0.text)}. If the text needs more room, make the photo a little smaller. Never put text on the photo.`, pic === "steps" ? null : "The photo is the biggest thing on the page. If the brief lists points or steps, you can add up to four small outline icons beside them, all in one colour. Everything else you show is a photo.", "Line everything up on the left with the logo. Same gap between items.",
         "No borders, no line across the page, no extra shapes for decoration."].filter(Boolean)),
       block("Text", ["Font: Poppins only.", `Headline: Poppins Bold, ${F0.head}, up to ${F0.words[0]} words.`, `Other text: Poppins Regular or Medium, ${F0.sub}, up to ${F0.words[1]} words${use.many ? " on each page" : " in total"}.`, "No outlined, underlined or shadowed text."].concat(pr ? [`${pr.name === "EPR Platform" ? "Write “Extended Producer Responsibility (EPR)”" : `Write the name “${pr.name}”`} somewhere in the text.`] : [])),
@@ -290,9 +306,9 @@ const BRAND_PROMPTS = (() => {
     const about = subject(use, f), F0 = F[format];
     if (picOf(use, f) === "steps") return [
       `Make one set of simple icons for ${format === "slide" ? "a slide" : F0.what} by Recykal, an Indian technology company that works on waste and recycling.`,
-      block("What to show", [about ? `The steps of: ${stop(about)}` : "Three steps: a person buys a drink and pays a small deposit, returns the empty bottle, and gets the deposit back.", clean(f.details) ? `Details: ${clean(f.details)}` : null, "One icon for each step, side by side, with a thin plain arrow between them."].filter(Boolean)),
-      block("How it should look", ["Simple outline icons, all in one style and one line thickness.", `One colour only: ${colourLabel(pr ? pr.primary.find((c) => ratio(c, "#FFFFFF") >= 3) || "#000000" : "#005DFF")}, on plain white #FFFFFF.`, `Shape: ${F0.pic}. At least 2000 px wide.`, "No words. I will add them in Poppins."]),
-      block("Leave these out", ["Shadows, gradients, 3D effects, cartoon people and background shapes.", "Any logo or watermark."]),
+      block("What to show", [about ? `The steps of: ${stop(about)}` : "Three steps: a person buys a drink and pays a small deposit, returns the empty bottle, and gets the deposit back.", clean(f.details) ? `Details: ${clean(f.details)}` : null, format === "story" || format === "landscape" ? "One icon for each step, one below the other in a single column, with a short plain arrow pointing down between them." : "One icon for each step, side by side in one row, with a thin plain arrow between them.", depositSteps(use, f, pr)].filter(Boolean)),
+      block("How it should look", ["Simple outline icons, all in one style and one line thickness. Make them large: together they fill the picture from edge to edge.", `One colour only: ${colourLabel(pr ? pr.primary.find((c) => ratio(c, "#FFFFFF") >= 3) || "#000000" : "#005DFF")}, on plain white #FFFFFF.`, `Shape: ${F0.pic}. At least 2000 px wide.`, "No words. I will add them in Poppins."]),
+      block("Leave these out", ["Shadows, gradients, 3D effects, cartoon people and background shapes.", "Recycling symbols, bins and leaves, unless the steps are about them.", "Any logo."]),
     ];
     if (picOf(use, f) === "own") return [
       "I have attached a real photo. Get it ready for a Recykal design. Keep it a true photo of the same moment.",
@@ -301,8 +317,8 @@ const BRAND_PROMPTS = (() => {
     ];
     return [
       `Make one realistic photo for ${format === "slide" ? "a slide" : F0.what} by Recykal, an Indian technology company that works on waste and recycling.`,
-      block("What to show", [stop(cap1(sceneOf(use, f, pr))), about ? `It goes with this message: ${stop(about)}` : null, "One clear subject that people understand in a second."].filter(Boolean)),
-      block("How it should look", PHOTO_LOOK),
+      block("What to show", [stop(cap1(sceneOf(use, f, pr))), about ? `It goes with this message: ${stop(use.id === "hiring" ? "We are hiring. Role: " + about : about)}` : null, "One clear subject that people understand in a second."].filter(Boolean)),
+      block("How it should look", photoLook(sceneOf(use, f, pr))),
       block("Shape", [`${cap1(F0.pic)}, or the nearest shape you can make. At least 2000 px wide.`, "Keep the subject in the middle, with space around it, because I will crop the edges."]),
       block("Leave these out", PHOTO_OUT),
       "Before you give it to me, look at the hands, the faces and the bottles. If anything looks odd, make it again.",

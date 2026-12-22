@@ -812,7 +812,7 @@ const BRAND_CHECK = (() => {
         const lg = pg.tpl && pg.tpl.logo, q = lg ? pg.canvas.width / PX[format][0] : 1;
         // Beside a photo, one line can run from the logo into the picture, so the logo's words are taken out one by one.
         const onLogo = (b) => lg && (b.x0 + b.x1) / 2 > lg.x * q && (b.x0 + b.x1) / 2 < (lg.x + lg.w) * q && (b.y0 + b.y1) / 2 > lg.y * q && (b.y0 + b.y1) / 2 < (lg.y + lg.h) * q;
-        pg.ocrText = r.lines.filter((l) => !onLogo(l)).map((l) => l.words.some(onLogo) ? l.words.filter((x) => !onLogo(x)).map((x) => x.str).join(" ") : l.str).filter((x) => x.trim()).join("\n");
+        pg.ocrText = r.lines.filter((l) => !onLogo(l)).map((l) => { const ws = l.words.filter((x) => !onLogo(x)); return ws.map((x, i) => (i ? (x.x0 - ws[i - 1].x1 > (l.y1 - l.y0) * 1.2 ? "\t" : " ") : "") + x.str).join("") || (l.words.length ? "" : l.str); }).filter((x) => x.trim()).join("\n");
         onStage && onStage("Comparing the letters with Poppins");
         const l = await within(fontLook(pg.canvas, r.words), 40000).catch(() => null);
         if (l) { look = look || { compared: 0, poppins: 0, others: {}, sample: [] }; look.compared += l.compared; look.poppins += l.poppins; Object.entries(l.others).forEach(([f, n2]) => { look.others[f] = (look.others[f] || 0) + n2; }); look.sample.push(...l.sample); }
@@ -825,7 +825,9 @@ const BRAND_CHECK = (() => {
     const isSlides = format === "slide";
     // Items on different lines (a heading above a paragraph) are joined with a line break, so they don't read as one sentence.
     const newLine = (t, nx) => t.eol || (nx.y != null && t.y != null && Math.abs(nx.y - t.y) > Math.max(t.h || 0, nx.h || 0) * 0.6);
-    const pageText = (pg) => !pg.texts.length && pg.ocrText ? pg.ocrText : pg.texts.map((t, i) => { const nx = pg.texts[i + 1]; return t.str + (!nx ? "" : t.para ? (nx.para === t.para ? "" : "\n") : newLine(t, nx) ? "\n" : " "); }).join("");
+    // Two columns side by side: a tab, so "Exempt   Exempt" in a table doesn't read as a word written twice.
+    const farApart = (t, nx) => nx.x != null && t.x != null && t.w && doc.w && doc.h && (nx.x - t.x - t.w) * doc.w > Math.max(t.h || 0, nx.h || 0) * doc.h * 1.2;
+    const pageText = (pg) => !pg.texts.length && pg.ocrText ? pg.ocrText : pg.texts.map((t, i) => { const nx = pg.texts[i + 1]; return t.str + (!nx ? "" : t.para ? (nx.para === t.para ? "" : "\n") : newLine(t, nx) ? "\n" : farApart(t, nx) ? "\t" : " "); }).join("");
     const allText = pages.map(pageText).join("\n\n");
     const extra = [opts.title || "", file.name || "", opts.copy || ""].join(" ");
     const ctxFor = (w) => { const k = Number(String(w).replace(/\D/g, "")); const pg = pages.find((p) => p.n === k); return (pg ? pageText(pg) : allText) + " " + extra; };
