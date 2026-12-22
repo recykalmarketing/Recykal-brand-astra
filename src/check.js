@@ -3,7 +3,7 @@
 //   PowerPoint (.pptx): opened with JSZip; fonts, colours, gradients, text styling, positions and pictures read from the slide XML.
 //   PDF (also Google Slides and Docs, exported by the server): opened with pdf.js; fonts, colours, gradients and pictures read
 //     from the drawing operations, text and positions from the text layer, and every page rendered for pixel checks.
-//   Images (PNG, JPG, WEBP): pixels only (size, colours, corners, the template bar).
+//   Images (PNG, JPG, WEBP): pixels only (size, colours, the social media template: logo artwork, website and strip).
 //   Word (.docx): opened with JSZip; fonts, sizes, weights, colours, shading, page size and text from the document XML.
 //   HTML: laid out in a sandboxed frame (no scripts run); fonts, colours, gradients, pictures and text from the computed styles.
 //   Anything else is kept for the brand team; only pasted copy is checked.
@@ -15,6 +15,7 @@ const BRAND_CHECK = (() => {
   const RATIO = { slide: 16 / 9, landscape: 16 / 9, square: 1, portrait: 1080 / 1350, story: 1080 / 1920, document: 210 / 297 };
   const PX = { slide: [1920, 1080], landscape: [1920, 1080], square: [1080, 1080], portrait: [1080, 1350], story: [1080, 1920], document: [1240, 1754] };   // A4 at 150 dpi
   const MARGIN = { square: 50 / 1080, portrait: 50 / 1080, landscape: 60 / 1920, story: 100 / 1080, slide: 0.03, document: 12 / 210 };   // share of the width
+  const fits = (ratio, format) => Math.abs(ratio - RATIO[format]) / RATIO[format] < 0.02;
   const LETTER = 8.5 / 11;                                   // brand documents: A4, or US Letter for US partners
   const STOCK = /\b(shutterstock|istock(photo)?|getty ?images|adobe ?stock|depositphotos|dreamstime|123rf|alamy|freepik|vecteezy|stock photo)\b/i;
   const FOOTER = /private\s*(&|and)\s*confidential|©|all rights reserved/i;
@@ -98,29 +99,154 @@ const BRAND_CHECK = (() => {
       },
     };
   }
-  /** The short template bar under www.recykal.com: a thin horizontal run of contrasting pixels, bottom-left. */
-  function findBar(px, m) {
-    const { data: d, W, H } = px; const rg = region(px, 0, 0.75, 0.5, 1); if (!rg) return false; const [br, bgg, bb] = rgb(rg.bg);
-    const X0 = Math.floor(m * 0.5 * W), X1 = Math.floor(0.5 * W), Y0 = Math.floor(0.75 * H), Y1 = H - 1;
-    const rows = [];
-    for (let y = Y0; y < Y1; y++) {
-      let best = 0, run = 0, start = 0, bs = 0;
-      for (let x = X0; x < X1; x++) { const i = (y * W + x) * 4; const on = Math.abs(d[i] - br) + Math.abs(d[i + 1] - bgg) + Math.abs(d[i + 2] - bb) > 150; if (on) { if (!run) start = x; run++; if (run > best) { best = run; bs = start; } } else run = 0; }
-      rows.push(best >= 0.035 * W && best <= 0.3 * W ? [bs, best] : null);
+  // ---------- the social media template ----------
+  // Measured from the official template files (Brand kit → Templates) and the guidelines' "Social Media Template" pages:
+  //   post, portrait:  logo with tagline at x 50, y 50, 227 px wide · www.recykal.com at x 50, about 80 px above the bottom ·
+  //                    a black strip 10 px high, as wide as the logo, touching the bottom edge.
+  //   story, banner:   only the logo, 323 px wide, top-left at 100 px (story) or 60 px (banner); no website or strip ("strict" is off).
+  //   centred version: the same logo and website, centred, without the strip.
+  // Every length below is in template pixels: the page is scaled so that its width is the format's width (1080 or 1920).
+  const DIGITAL = ["square", "portrait", "story", "landscape"];
+  const TPL = {
+    square: { margin: 50, logoW: [160, 300], strict: true }, portrait: { margin: 50, logoW: [160, 300], strict: true },
+    story: { margin: 100, logoW: [230, 480], strict: false }, landscape: { margin: 60, logoW: [230, 480], strict: false },
+  };
+  const greyOf = (px) => { const n = px.W * px.H, g = new Float32Array(n), d = px.data; for (let i = 0; i < n; i++) g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; return g; };
+  let logoArt = null;
+  /** The official logo (the same file the brand kit offers), trimmed to its ink. → { cv, ratio } */
+  function logoArtwork() {
+    return logoArt || (logoArt = (async () => {
+      const el = document.getElementById("logo-img"); if (!el) return null;
+      const im = new Image(); await new Promise((res, rej) => { im.onload = res; im.onerror = rej; im.src = el.src; });   // not decode(): it can wait forever in a tab that isn't showing
+      const w = 1000, h = Math.round(1000 * im.naturalHeight / im.naturalWidth); const c = document.createElement("canvas"); c.width = w; c.height = h;
+      const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0, w, h);
+      const bx = inkBox(maskOf(c, w, h), w, h); if (!bx) return null;
+      const cv = document.createElement("canvas"); cv.width = bx.w; cv.height = bx.h; const y = cv.getContext("2d");
+      y.drawImage(c, bx.x, bx.y, bx.w, bx.h, 0, 0, bx.w, bx.h); y.globalCompositeOperation = "source-in"; y.fillStyle = "#000"; y.fillRect(0, 0, bx.w, bx.h);
+      return { cv, ratio: bx.w / bx.h };
+    })().catch(() => { logoArt = null; return null; }));
+  }
+  /** Find the official logo by its shape (normalised correlation), anywhere in the top 30% of the page.
+      → { x, y, w, h in template px, score 0–1, dark (black logo) or light, stretch (1 = right proportions) } */
+  async function findLogo(canvas, U) {
+    const art = await logoArtwork(); if (!art) return null;
+    const topH = Math.round(canvas.height * 0.3), scaleW = canvas.width;
+    const tplAt = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d", { willReadFrequently: true }); x.imageSmoothingQuality = "high"; x.drawImage(art.cv, 0, 0, w, h);
+      const d = x.getImageData(0, 0, w, h).data; const t = new Float32Array(w * h); let m = 0; for (let i = 0; i < t.length; i++) { t[i] = d[i * 4 + 3]; m += t[i]; } m /= t.length; let v = 0; for (let i = 0; i < t.length; i++) { t[i] -= m; v += t[i] * t[i]; } return { t, n: Math.sqrt(v) }; };
+    const small = (W) => { const H = Math.round(topH * W / scaleW); const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d", { willReadFrequently: true }); x.imageSmoothingQuality = "high"; x.drawImage(canvas, 0, 0, scaleW, topH, 0, 0, W, H);
+      const g = greyOf({ data: x.getImageData(0, 0, W, H).data, W, H }); const S1 = new Float64Array((W + 1) * (H + 1)), S2 = new Float64Array((W + 1) * (H + 1));
+      for (let y = 0; y < H; y++) { let a = 0, b = 0; for (let x2 = 0; x2 < W; x2++) { const v = g[y * W + x2]; a += v; b += v * v; const k = (y + 1) * (W + 1) + x2 + 1; S1[k] = S1[k - W - 1] + a; S2[k] = S2[k - W - 1] + b; } }
+      return { g, W, H, S1, S2 }; };
+    const at = (I, T, w, h, x, y) => { const q = I.W + 1, a = y * q + x, b = a + w, c = (y + h) * q + x, d = c + w; const n = w * h;
+      const s1 = I.S1[d] - I.S1[b] - I.S1[c] + I.S1[a], s2 = I.S2[d] - I.S2[b] - I.S2[c] + I.S2[a]; const v = s2 - s1 * s1 / n; if (v < n * 60) return 0;
+      let r = 0; for (let j = 0; j < h; j++) { let p = (y + j) * I.W + x, k = j * w; for (let i = 0; i < w; i++) r += T.t[k++] * I.g[p++]; } return -r / (T.n * Math.sqrt(v)); };   // > 0: the logo is darker than its background
+    // 1 · a coarse look at every place and size, 2 · the best places again, larger and in small steps (also for stretching)
+    const W1 = 216, I1 = small(W1); const best = [];
+    for (let w = Math.round(0.075 * W1); w <= 0.46 * W1; w = Math.max(w + 1, Math.round(w * 1.07))) {
+      const h = Math.max(4, Math.round(w / art.ratio)); if (h >= I1.H) break; const T = tplAt(w, h);
+      for (let y = 0; y + h <= I1.H; y++) for (let x = 0; x + w <= W1; x++) { const s2 = at(I1, T, w, h, x, y); if (Math.abs(s2) > 0.42) best.push([Math.abs(s2), x / W1, y / W1, w / W1]); }
     }
-    const maxH = Math.max(2, Math.round(0.014 * H));
-    for (let i = 0; i < rows.length; i++) {
-      if (!rows[i] || (i > 0 && rows[i - 1])) continue;
-      let j = i; while (j + 1 < rows.length && rows[j + 1] && Math.abs(rows[j + 1][0] - rows[i][0]) < 0.01 * W) j++;
-      if (j - i + 1 <= maxH && !(rows[j + 1])) return true;
+    best.sort((a, b) => b[0] - a[0]); const seeds = [];
+    for (const b of best) { if (!seeds.some((q) => Math.abs(q[1] - b[1]) < 0.02 && Math.abs(q[2] - b[2]) < 0.02 && Math.abs(q[3] / b[3] - 1) < 0.12)) seeds.push(b); if (seeds.length >= 4) break; }
+    if (!seeds.length) return null;
+    const W2 = 810, I2 = small(W2); let top = null;
+    for (const [, sx, sy, sw] of seeds) {
+      let cur = { s: 0, x: sx * W2, y: sy * W2, w: sw * W2, k: 1 };
+      for (const [dw, dk, dp, st] of [[0.09, 0, 5, 2], [0.03, 0.12, 3, 1], [0.012, 0.03, 2, 1]]) {
+        const c0 = cur; const ws = [-1, -0.5, 0, 0.5, 1].map((q) => c0.w * (1 + q * dw)), ks = dk ? [-1, -0.5, 0, 0.5, 1].map((q) => c0.k + q * dk) : [1];
+        for (const w0 of ws) for (const k of ks) { const w = Math.round(w0), h = Math.round(w0 / art.ratio * k); if (w < 20 || h < 6 || w > W2 || h > I2.H) continue; const T = tplAt(w, h);
+          for (let y = Math.max(0, Math.round(c0.y) - dp); y <= Math.min(I2.H - h, Math.round(c0.y) + dp); y += st) for (let x = Math.max(0, Math.round(c0.x) - dp); x <= Math.min(W2 - w, Math.round(c0.x) + dp); x += st) {
+            const s2 = at(I2, T, w, h, x, y); if (Math.abs(s2) > Math.abs(cur.s)) cur = { s: s2, x, y, w, k }; } }
+      }
+      if (!top || Math.abs(cur.s) > Math.abs(top.s)) top = cur;
     }
-    return false;
+    const f = U / W2; return { x: top.x * f, y: top.y * f, w: top.w * f, h: top.w / art.ratio * top.k * f, score: Math.abs(top.s), dark: top.s > 0, stretch: 1 / top.k };
+  }
+  /** Everything the template fixes, measured on one page: the logo, the website and the strip. Lengths in template px. */
+  async function templateLook(canvas, format, texts) {
+    const U = PX[format][0]; const k = U / canvas.width; const W = canvas.width, H = canvas.height, HU = H * k;
+    const out = { h: Math.round(HU), logo: null, strip: null, url: null, line: null };
+    const lg = await findLogo(canvas, U); if (lg && lg.score >= 0.6) out.logo = lg;
+    if (!TPL[format].strict) return out;
+    // The strip: a solid run in the logo's colour that starts under the logo, in the bottom fifth of the page.
+    const y0 = Math.floor(H * 0.8); const d = canvas.getContext("2d", { willReadFrequently: true }).getImageData(0, y0, W, H - y0).data; const L = (x, y) => { const i = ((y - y0) * W + x) * 4; return 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; };
+    const lx = out.logo ? out.logo.x : TPL[format].margin;
+    const runs = (ink) => { const rows = [];
+      for (let y = y0; y < H; y++) { let run = 0, s2 = 0, bw = 0, bx = 0; const xm = Math.min(W, Math.round((lx + 460) / k)); for (let x = Math.max(0, Math.round((lx - 30) / k)); x <= xm; x++) { const on = x < xm && ink(L(x, y)); if (on) { if (!run) s2 = x; run++; } else { if (run > bw) { bw = run; bx = s2; } run = 0; } } rows.push([bx * k, bw * k]); }
+      const res = []; let i = 0;
+      while (i < rows.length) { const [x, w] = rows[i]; if (w < 90 || w > 400 || Math.abs(x - lx) > 25) { i++; continue; }
+        let j = i; while (j + 1 < rows.length && Math.abs(rows[j + 1][0] - x) <= 8 && Math.abs(rows[j + 1][1] - w) <= 14) j++;
+        const t = (j - i + 1) * k; if (t >= 1.5 && t <= 22) res.push({ x, w: Math.max(...rows.slice(i, j + 1).map((r) => r[1])), t, gap: (rows.length - 1 - j) * k }); i = j + 1; }
+      return res; };
+    const cand = runs((v) => v < 60).map((r) => Object.assign(r, { dark: true })).concat(runs((v) => v > 215).map((r) => Object.assign(r, { dark: false })));
+    const want = cand.filter((r) => !out.logo || r.dark === out.logo.dark || r.gap <= 3);
+    // Text underlines and boxes also make short runs: the strip is the lowest one.
+    want.sort((a, b) => a.gap - b.gap); if (want.length) out.strip = want[0];
+    // The website: from the live text where there is any, otherwise read from the bottom of the picture at three times the size.
+    const urlRe = /w{2,3}[.,\s]*r?ecyk[a-z]{1,3}[.,\s]*com/i;
+    const live = (texts || []).filter((t) => t.y > 0.5 && urlRe.test(t.str)).sort((a, b) => b.y - a.y)[0];
+    if (live) out.url = { x: live.x * U, w: live.w * U, y: (live.y + live.h / 2) * HU, read: true };
+    else {
+      const cy = Math.round(H - 150 / k), ch = H - cy - Math.round((out.strip && out.strip.gap <= 4 ? out.strip.gap + out.strip.t + 2 : 0) / k);
+      const f = Math.min(4, 3 * k > 4 ? 4 : Math.max(1.5, 2.6 * k)); const base = document.createElement("canvas"); base.width = Math.round(W * 0.72 * f); base.height = Math.round(ch * f);
+      const bx = base.getContext("2d", { willReadFrequently: true }); bx.imageSmoothingQuality = "high"; bx.drawImage(canvas, 0, cy, W * 0.72, ch, 0, 0, base.width, base.height);
+      out.url = { read: false }; const tries = [null, 110, 60, -150];           // as it is, then only dark ink, then only light ink (over photos)
+      try {
+        for (const th of tries) {
+          let c = base; if (th != null) { c = document.createElement("canvas"); c.width = base.width; c.height = base.height; const x = c.getContext("2d"); const im = bx.getImageData(0, 0, c.width, c.height); for (let i = 0; i < im.data.length; i += 4) { const v = 0.299 * im.data[i] + 0.587 * im.data[i + 1] + 0.114 * im.data[i + 2]; const o = (th > 0 ? v < th : v > -th) ? 0 : 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = o; } x.putImageData(im, 0, 0); }
+          const r = await readWords(c, 20); const w = r.words.find((q) => urlRe.test(q.str)); out.url.read = true;
+          if (w) { out.url = { x: w.x0 / f * k, w: (w.x1 - w.x0) / f * k, y: (cy + (w.y0 + w.y1) / 2 / f) * k, read: true }; break; }
+        }
+      } catch (e) { out.url = null; }                                            // the text reader didn't load
+      if (out.url && out.url.x == null) { const rg = region({ data: bx.getImageData(0, 0, base.width, base.height).data, W: base.width, H: base.height }, 0, 0, 0.5, 1); out.url.plain = !!rg && rg.bgShare > 0.55; }
+    }
+    // A divider line across the bottom of the page: not part of the template. It sits on the page's own background (a line inside a contact box doesn't count),
+    // starts at the left margin and stands alone (the rows of a table don't count).
+    const lines = [];
+    for (let y = Math.max(y0 + 6, Math.round(H - 210 / k)); y < H - Math.round(14 / k); y++) {
+      const o = Math.max(3, Math.round(5 / k)), foot = H - Math.round(16 / k); let run = 0, bestR = 0, st = 0, bs = 0;
+      for (let x = 0; x <= W; x++) { const on = x < W && (() => { const v = L(x, y), a = L(x, y - o), b = L(x, Math.min(H - 1, y + o)); return Math.abs(a - b) < 10 && Math.abs(b - L(x, foot)) < 16 && Math.abs(v - a) > 22 && Math.abs(v - b) > 22; })(); if (on) { if (!run) st = x; run++; } else { if (run > bestR) { bestR = run; bs = st; } run = 0; } }
+      if (bestR >= 0.5 * W && bs * k <= lx + 40 && !(lines.length && y * k - lines[lines.length - 1].y < 8)) lines.push({ y: y * k, w: bestR * k, x: bs * k });
+    }
+    if (lines.length === 1) out.line = lines[0];
+    return out;
+  }
+  /** Compare the measurements with the template. → { probs, unsure, centred } */
+  function templateVerdict(t, format) {
+    const S = TPL[format], U = PX[format][0]; const probs = [], unsure = []; const r = Math.round; const lg = t.logo;
+    const centred = !!lg && Math.abs(lg.x + lg.w / 2 - U / 2) <= 15;
+    if (!lg) probs.push(["the official Recykal logo with its “Sustainable Circularity” tagline wasn't found at the top", "place the supplied logo with tagline top-left, " + S.margin + " px from the edges"]);
+    else {
+      if (!centred && (lg.x < S.margin - 14 || lg.x > S.margin + 22)) probs.push([`the logo starts ${r(lg.x)} px from the left; the template has ${S.margin} px`, `move the logo to ${S.margin} px from the left`]);
+      if (lg.y < S.margin - 14 || lg.y > S.margin + (format === "story" ? 220 : 30)) probs.push([`the logo sits ${r(lg.y)} px from the top; the template has ${S.margin} px`, `move the logo to ${S.margin} px from the top`]);
+      if (lg.w < S.logoW[0] || lg.w > S.logoW[1]) probs.push([`the logo is ${r(lg.w)} px wide; the template has ${S.strict ? 227 : 323} px`, "use the logo size from the template"]);
+    }
+    if (!S.strict) return { probs, unsure, centred };
+    const u = t.url, up = u && u.x != null ? t.h - u.y : null;
+    if (!u) unsure.push("the text reader didn't load, so the website line couldn't be read");
+    else if (u.x == null) { if (u.plain) probs.push(["www.recykal.com isn't at the bottom " + (centred ? "centre" : "left"), "add www.recykal.com at the bottom, as in the template"]); else unsure.push("www.recykal.com couldn't be read at the bottom of the picture"); }
+    else {
+      if (centred ? Math.abs(u.x + u.w / 2 - U / 2) > 20 : lg && Math.abs(u.x - lg.x) > 25) probs.push([`www.recykal.com isn't lined up with the logo (it starts at ${r(u.x)} px, the logo at ${lg ? r(lg.x) : S.margin} px)`, "line the website up with the logo's left edge"]);
+      if ((up < 22 || up > 115)) probs.push([`www.recykal.com sits ${r(up)} px above the bottom edge; the template has about 80 px`, "move the website to its place in the template"]);
+    }
+    if (!centred) {
+      const s2 = t.strip; let p = null;
+      if (!s2) p = [`the ${lg && !lg.dark ? "" : "black "}strip at the bottom left is missing`, "add the black strip under the website, touching the bottom edge of the page"];
+      else if (s2.gap > 4) p = [`the black strip floats ${r(s2.gap)} px above the bottom edge; in the template it touches the bottom edge`, "move the black strip down so it touches the bottom edge of the page"];
+      if (p) { if (s2 || !lg || lg.dark) probs.push(p); else unsure.push(p[0]); }
+      if (s2) {
+        if (lg && Math.abs(s2.w / lg.w - 1) > 0.2) probs.push([`the strip is ${r(s2.w)} px wide; it should be as wide as the logo (${r(lg.w)} px)`, "make the strip as wide as the logo"]);
+        if (s2.gap > 4 && s2.t < 6.5) probs.push([`the strip is only ${r(s2.t)} px thick; the template has 10 px`, "make the strip 10 px thick"]);
+      }
+    }
+    if (t.line) probs.push([`there's a line across the page ${r(t.h - t.line.y)} px above the bottom that isn't in the template`, "remove the divider line above the website"]);
+    return { probs, unsure, centred };
   }
 
   // ---------- reading the file into one page model ----------
   // page: { n, texts:[{str, x, y, w, h, size (share of page height), font, weight, colour, caps, underline, outline, shadow, title, footer}],
   //         images:[{x, y, w, h, pxW, pxH, distort, rot}], fills:[{hex, area, text}], gradients:[{stops}], bg, px, colours, raster }
-  async function readImage(file) {
+  async function readImage(file, format) {
     const bmp = await createImageBitmap(file);
     const px = pixelsOf(bmp, bmp.width, bmp.height, 1200);
     // A sharp copy (up to 2000 px) for reading the text and comparing letter shapes with Poppins.
@@ -128,10 +254,11 @@ const BRAND_CHECK = (() => {
     const cx = cv.getContext("2d", { willReadFrequently: true }); cx.fillStyle = "#FFFFFF"; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
     const page = { n: 1, texts: [], images: [], fills: [], gradients: [], px, colours: flatColours(px, "page 1"), raster: 1, canvas: cv };
     const out = { kind: "image", w: bmp.width, h: bmp.height, pages: [page], textKnown: false, styleKnown: false, notes: [] };
+    if (DIGITAL.includes(format) && fits(bmp.width / bmp.height, format)) page.tpl = await templateLook(cv, format);
     bmp.close && bmp.close(); return out;
   }
 
-  async function readPdf(file, onStage) {
+  async function readPdf(file, onStage, format) {
     let L; try { L = await pdfjs(); } catch (e) { throw new Error("Couldn't load the PDF reader. Check your internet connection and try again, or upload a PNG export."); }
     const doc = await L.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
     const O = L.OPS; const N = Math.min(doc.numPages, 40);
@@ -205,6 +332,7 @@ const BRAND_CHECK = (() => {
         const cv = document.createElement("canvas"); cv.width = Math.round(v2.width); cv.height = Math.round(v2.height);
         const ctx = cv.getContext("2d", { willReadFrequently: true }); ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, cv.width, cv.height);
         await page.render({ canvasContext: ctx, viewport: v2 }).promise;
+        if (DIGITAL.includes(format) && p <= 12 && fits(W / H, format)) pg.tpl = await templateLook(cv, format, pg.texts);
         const full = { data: ctx.getImageData(0, 0, cv.width, cv.height).data, W: cv.width, H: cv.height };
         if (pg.texts.reduce((n2, t) => n2 + t.str.replace(/\s/g, "").length, 0) < 25) pg.canvas = cv;   // little or no live text (a flattened export): read it from the picture
         pg.texts.forEach((t) => {
@@ -549,15 +677,16 @@ const BRAND_CHECK = (() => {
   // Pictures have no font names, and look-alikes (Montserrat, Plus Jakarta Sans, …) pass a name check anyway. So the check reads the words
   // with OCR, then draws each word in Poppins (the brand's own font files, served at /fonts/) and in look-alike fonts, and compares the letter
   // shapes with the picture. The font whose shapes match best wins the word; the picture's font is the one that wins most words.
+  const within = (p, ms) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error("This took too long")), ms); })]).finally(() => clearTimeout(t)); };
   const tesseract = () => loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js", "Tesseract");
   let ocrWorker = null;
-  async function readWords(canvas) {
-    const T = await tesseract();
-    if (!ocrWorker) ocrWorker = T.createWorker("eng", 1, { logger: () => {} });
-    const { data } = await (await ocrWorker).recognize(canvas);
-    const words = (data.words || []).filter((x) => x.confidence >= 55 && /[A-Za-z0-9]/.test(x.text)).map((x) => ({ str: x.text, conf: x.confidence, x0: x.bbox.x0, y0: x.bbox.y0, x1: x.bbox.x1, y1: x.bbox.y1 }));
-    const text = (data.lines || []).filter((l) => l.confidence >= 50).map((l) => l.text.trim()).filter(Boolean).join("\n");
-    return { words, text };
+  async function readWords(canvas, minConf) {
+    // A slow connection must not leave the check hanging: after the wait, the text counts as unread and the brand team is asked to look.
+    let worker; try { const T = await within(tesseract(), 25000); if (!ocrWorker) ocrWorker = T.createWorker("eng", 1, { logger: () => {} }); worker = await within(ocrWorker, 30000); } catch (e) { ocrWorker = null; throw e; }
+    const { data } = await within(worker.recognize(canvas), 60000);
+    const words = (data.words || []).filter((x) => x.confidence >= (minConf || 55) && /[A-Za-z0-9]/.test(x.text)).map((x) => ({ str: x.text, conf: x.confidence, x0: x.bbox.x0, y0: x.bbox.y0, x1: x.bbox.x1, y1: x.bbox.y1 }));
+    const lines = (data.lines || []).filter((l) => l.confidence >= 50 && l.text.trim()).map((l) => ({ str: l.text.trim(), x0: l.bbox.x0, y0: l.bbox.y0, x1: l.bbox.x1, y1: l.bbox.y1 }));
+    return { words, lines, text: lines.map((l) => l.str).join("\n") };
   }
   const POPPINS_W = [300, 400, 500, 600, 700, 800];
   const LOOKALIKES = ["Montserrat", "Plus Jakarta Sans", "DM Sans", "Inter", "Nunito Sans", "Lexend", "Outfit", "Urbanist", "Manrope", "Figtree", "Work Sans", "Raleway", "Roboto", "Open Sans", "Lato", "Arial", "Helvetica"];
@@ -637,14 +766,14 @@ const BRAND_CHECK = (() => {
     return out;
   }
 
-  async function read(file, onStage) {
+  async function read(file, onStage, format) {
     const name = file.name || "";
     const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
     if (/\.docx$/i.test(name) || /wordprocessingml/.test(file.type)) return readDocx(file, onStage);
     if (/\.html?$/i.test(name) || file.type === "text/html") return readHtml(file, onStage);
     if (/\.pptx$/i.test(name) || /presentationml/.test(file.type)) return readPptx(file, onStage);
-    if (file.type === "application/pdf" || /\.pdf$/i.test(name) || (head[0] === 0x25 && head[1] === 0x50)) return readPdf(file, onStage);
-    if (/^image\/(png|jpeg|webp)$/.test(file.type) || /\.(png|jpe?g|webp)$/i.test(name)) return readImage(file);
+    if (file.type === "application/pdf" || /\.pdf$/i.test(name) || (head[0] === 0x25 && head[1] === 0x50)) return readPdf(file, onStage, format);
+    if (/^image\/(png|jpeg|webp)$/.test(file.type) || /\.(png|jpe?g|webp)$/i.test(name)) { onStage && onStage("Comparing with the template"); return readImage(file, format); }
     return readOther(file);
   }
 
@@ -656,14 +785,17 @@ const BRAND_CHECK = (() => {
     const audience = opts.audience === "Internal" ? "Internal" : "External";
     const onStage = opts.onStage;
     onStage && onStage("Opening your file");
-    const doc = await read(file, onStage);
+    const doc = await read(file, onStage, format);
     // Text in pictures: read it with OCR (pictures, and PDF pages exported as pictures) and compare the letters with Poppins.
     const ocrPages = doc.pages.filter((pg) => pg.canvas).slice(0, 6); let look = null, ocrFailed = false;
     for (const pg of ocrPages) {
       onStage && onStage(ocrPages.length > 1 ? `Reading the text in page ${pg.n}` : "Reading the text in the picture");
-      try { const r = await readWords(pg.canvas); pg.ocrText = r.text; pg.ocrWords = r.words;
+      try { const r = await readWords(pg.canvas); pg.ocrWords = r.words;
+        // The logo's own letters ("recykal", "Sustainable Circularity") aren't copy.
+        const lg = pg.tpl && pg.tpl.logo, q = lg ? pg.canvas.width / PX[format][0] : 1;
+        pg.ocrText = r.lines.filter((l) => !(lg && (l.x0 + l.x1) / 2 > lg.x * q && (l.x0 + l.x1) / 2 < (lg.x + lg.w) * q && (l.y0 + l.y1) / 2 > lg.y * q && (l.y0 + l.y1) / 2 < (lg.y + lg.h) * q)).map((l) => l.str).join("\n");
         onStage && onStage("Comparing the letters with Poppins");
-        const l = await fontLook(pg.canvas, r.words).catch(() => null);
+        const l = await within(fontLook(pg.canvas, r.words), 40000).catch(() => null);
         if (l) { look = look || { compared: 0, poppins: 0, others: {}, sample: [] }; look.compared += l.compared; look.poppins += l.poppins; Object.entries(l.others).forEach(([f, n2]) => { look.others[f] = (look.others[f] || 0) + n2; }); look.sample.push(...l.sample); }
       } catch (e) { ocrFailed = true; }
       delete pg.canvas;
@@ -896,24 +1028,35 @@ const BRAND_CHECK = (() => {
       if (body && (body[0] < 9.5 || body[0] > 15.5)) set("T2", "fail", `Most body text is ${body[0]} pt; the Brand Document Template uses 10–15 pt.`, "", "Set body text in Poppins Regular 10–15 pt, page titles 22 pt, and the document title 45 pt Bold.");
     }
 
-    // Y5 · digital template placement (posts, stories, banners)
-    if (["square", "portrait", "story", "landscape"].includes(format) && pages[0] && pages[0].px) {
-      const pg = pages[0]; const mg = MARGIN[format]; const logo = region(pg.px, mg * 0.6, mg * 0.6 * (W / H), 0.45, 0.2);
-      const txt = doc.textKnown || pg.ocrText ? pageText(pg) + " " + (opts.copy || "") : opts.copy || "";
-      const url = /www\.recykal\.com/i.test(txt); const bar = findBar(pg.px, mg);
-      const probs = [];
-      if (!logo || logo.content < 0.02) probs.push("nothing sits in the top-left logo position");
-      if ((doc.textKnown || pg.ocrText || opts.copy) && !url) probs.push("www.recykal.com isn't on it");
-      if (probs.length) set("Y5", "fail", probs.join("; ").replace(/^./, (c) => c.toUpperCase()) + ".", "", "Start from the digital template: logo with tagline top-left inside the margin, www.recykal.com bottom-left with the short black bar beneath it.");
-      else if (url && bar) set("Y5", "pass", "Something sits in the logo position top-left, and www.recykal.com with its bar sits bottom-left.");
-      else m.Y5 = { status: "unsure", evidence: `${bar ? "The bar is bottom-left" : "No short bar found bottom-left"}${url ? " and www.recykal.com is in the text" : "; www.recykal.com couldn't be read from the image"}. Check the logo and website placement by eye.`, where: "", fix: "" };
+    // Y5 · the social media template, on every page: logo, website and strip measured against the guidelines' own template.
+    const tplPages = pages.filter((p) => p.tpl);
+    if (DIGITAL.includes(format) && tplPages.length) {
+      const all = tplPages.map((pg) => Object.assign({ pg }, templateVerdict(pg.tpl, format))); const bad = all.filter((v) => v.probs.length), hazy = all.filter((v) => !v.probs.length && v.unsure.length);
+      const many = tplPages.length > 1; const cap = (t) => /^www/.test(t) ? t : t.charAt(0).toUpperCase() + t.slice(1);
+      facts.template = all.slice(0, 12).map((v) => { const t = v.pg.tpl, q = Math.round; return { page: v.pg.n, version: v.centred ? "centred" : "left", logo: t.logo && { x: q(t.logo.x), y: q(t.logo.y), w: q(t.logo.w), match: +t.logo.score.toFixed(2), stretch: +t.logo.stretch.toFixed(2), dark: t.logo.dark },
+        website: t.url && t.url.x != null ? { x: q(t.url.x), up: q(t.h - t.url.y) } : null, strip: t.strip && { x: q(t.strip.x), w: q(t.strip.w), t: q(t.strip.t), gap: q(t.strip.gap) }, line: t.line && q(t.h - t.line.y) }; });
+      if (bad.length) set("Y5", "fail", "Doesn't follow the template. " + bad.slice(0, 3).map((v) => (many ? `Page ${v.pg.n}: ` : "") + (many ? v.probs.map((p) => p[0]).join("; ") : v.probs.map((p) => cap(p[0])).join(". "))).join(". ") + ".",
+        many ? pagesLabel(bad.map((v) => v.pg.n), "page") : "", cap([...new Set(bad.flatMap((v) => v.probs.map((p) => p[1])))].slice(0, 5).join("; ")) + ". Or start again from the template in the Brand kit.");
+      else if (hazy.length) m.Y5 = { status: "unsure", evidence: cap(hazy[0].unsure.join("; ")) + ". Compare the logo, website and strip with the social media template by eye.", where: many ? pagesLabel(hazy.map((v) => v.pg.n), "page") : "", fix: "" };
+      else set("Y5", "pass", all.every((v) => v.centred) ? "Matches the centred social media template: official logo with tagline at the top centre, www.recykal.com at the bottom centre." : !TPL[format].strict ? "Matches the template: official logo with tagline top-left, at the right size and margin." : "Matches the social media template: official logo with tagline top-left, www.recykal.com bottom-left, and the black strip touching the bottom edge.");
+
+      // The logo itself, now that its artwork has been matched: L1 artwork and L4 lockup, L3 stretching, L6 tagline version.
+      const lgs = tplPages.map((p) => p.tpl.logo); const clear = lgs.every((l) => l && l.score >= 0.85);
+      const bent = tplPages.filter((p) => p.tpl.logo && p.tpl.logo.score >= 0.75 && Math.abs(p.tpl.logo.stretch - 1) > 0.05);
+      if (bent.length) set("L3", "fail", `The logo is ${bent[0].tpl.logo.stretch > 1 ? "stretched sideways" : "squeezed sideways"} by about ${Math.round(Math.abs(bent[0].tpl.logo.stretch - 1) * 100)}%.`, many ? pagesLabel(bent.map((p) => p.n), "page") : "", "Delete it and place the supplied logo again; hold Shift while resizing.");
+      else if (clear) { set("L1", "pass", "The logo matches the official artwork."); set("L3", "pass", "The logo has its original proportions."); set("L4", "pass", "The mark and wordmark are in their original positions and sizes."); set("L6", "pass", "The full logo with the “Sustainable Circularity” tagline is used."); }
+    }
+    // A post checked under another format would skip the template, so it has to be checked as what it is.
+    if ((format === "other" || format === "html") && doc.kind === "image" && ratio && Math.min(W, H) >= 900) {
+      const as = ["square", "portrait", "story", "landscape"].find((f) => fits(ratio, f));
+      if (as) set("Y1", "fail", `This is ${FORMAT_NAME(as)} (${W} × ${H} px) checked as “Email / other”, which skips the template check.`, "", `Choose ${{ square: "Social post", portrait: "Portrait post", story: "Story / reel cover", landscape: "Banner / screen" }[as]} as the format and check it again.`);
     }
 
     // Y6 · margins and safe zones (text positions)
     if (doc.textKnown && doc.kind === "pdf") {
       const mg = MARGIN[format] || 0.03; const mgY = format === "document" ? 0.02 : mg * (W / H); const out = [];   // documents: headers and footers sit in the top and bottom margins
       pages.forEach((pg) => pg.texts.forEach((t) => {
-        if (t.footer || !hasWords(t.str) || (isSlides && (t.y > 0.9 || /www\.|@|\+91/.test(t.str)))) return;
+        if (t.footer || !hasWords(t.str) || (DIGITAL.includes(format) && t.y > 0.85 && /recykal\.com/i.test(t.str)) || (isSlides && (t.y > 0.9 || /www\.|@|\+91/.test(t.str)))) return;
         if (t.x < mg * 0.8 || t.x + t.w > 1 - mg * 0.8 || t.y < mgY * 0.8 || (t.y + t.h > 1 - mgY * 0.8 && !isSlides)) out.push(`“${t.str.trim().slice(0, 24)}” (${label(pg)})`);
         else if (format === "story" && (t.y < 250 / 1920 || t.y + t.h > 1 - 250 / 1920)) out.push(`“${t.str.trim().slice(0, 24)}” in the story's top or bottom 250 px (${label(pg)})`);
       }));
@@ -980,12 +1123,12 @@ const BRAND_CHECK = (() => {
     const eye = checks.filter((c) => c.by === "reviewer");
     const measured = checks.filter((c) => c.by === "measured");
     const criteria = {}; BRAND.groups.forEach(([g]) => { criteria[g] = { rating: ev.qc[g], feedback: fails.filter((c) => R[c.id].g === g).map((c) => c.evidence).join(" ").slice(0, 600) || "No measured problem." }; });
-    const decision = ev.score < 85 ? ev.decision : "pending";
+    const decision = ev.score < 85 && !ev.held ? ev.decision : "pending";
     const summary = blind
       ? "Brand Astra couldn't look inside this file, so the brand team will check it by eye."
       : fails.length
       ? `${fails.length === 1 ? "1 thing" : fails.length + " things"} to fix before you submit.`
-      : "Nothing to fix in what Brand Astra can check.";
+      : ev.held ? "Nothing to fix, but the template couldn't be confirmed. The brand team will check it by eye." : "Nothing to fix in what Brand Astra can check.";
     const report = { v: 3, mode: "auto", format, audience, summary: summary.trim(), checks, criteria,
       fixes: fails.map((c) => (c.where ? c.where + ": " : "") + (c.fix || c.evidence)).slice(0, 8),
       deductions: ev.deductions, needsHuman: ev.needsHuman, eye: eye.map((c) => c.id), facts, checkedAt: new Date().toISOString(), file: String(file.name || "").slice(0, 120) };
@@ -1015,5 +1158,5 @@ const BRAND_CHECK = (() => {
     W9: "Proofread: typos, grammar and numbers that don't agree. (Placeholder text is checked automatically.)",
   };
 
-  return { run, read, flatColours, pixelsOf, contrast, HOW, fontLook, readWords, loadFonts };
+  return { run, read, templateLook, templateVerdict, flatColours, pixelsOf, contrast, HOW, fontLook, readWords, loadFonts };
 })();

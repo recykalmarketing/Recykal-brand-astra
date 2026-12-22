@@ -67,7 +67,7 @@ const BRAND = (() => {
     { id: "Y2", g: "layout", sev: "major", m: true, f: ["slide"], t: "Master deck structure", d: "Cover on black with the full logo and tagline; content slides with the title at the top left (and the Recykal mark top-right where the layout has it); a closing “Thank You!” slide with www.recykal.com, marketing@recykal.com and +91 7799996255.", ref: "Deck 1, 2–16, 17" },
     { id: "Y3", g: "layout", sev: "major", m: true, f: ["slide", "document", "html"], t: "Footer on every page", d: `Slides: “Private & Confidential” bottom-left and “© ${year}, All rights reserved” bottom-right. Documents: “Private & Confidential I © ${year}, All rights reserved” bottom-left and www.recykal.com bottom-right. Always the current year.`, ref: "Deck 1–16" },
     { id: "Y4", g: "layout", sev: "minor", m: true, f: ["slide", "document"], t: "Template corner shapes", d: "The green diagonal top-left and purple diagonal bottom-right from the master deck; no extra decorative shapes.", ref: "Deck 2–16" },
-    { id: "Y5", g: "layout", sev: "major", m: true, f: DIGITAL, t: "Digital template placement", d: "Logo with tagline top-left inside the margin (50 px posts, 60 px banners, 100 px stories); www.recykal.com bottom-left with the short black bar beneath it.", ref: "p.24–26" },
+    { id: "Y5", g: "layout", sev: "critical", m: true, hold: true, f: DIGITAL, t: "Social media template", d: "Built on the official template. Posts: logo with tagline top-left, 50 px from the edges; www.recykal.com bottom-left, lined up with the logo; under it the black strip, 10 px thick and as wide as the logo, touching the bottom edge; no divider lines in the footer. The centred version has the logo at the top centre, the website at the bottom centre and no strip. Stories and banners: logo with tagline top-left, 100 px (story) or 60 px (banner) from the edges.", ref: "Social Media Template" },
     { id: "Y6", g: "layout", sev: "minor", m: true, t: "Margins and safe zones", d: "Text inside the margins; nothing important in the top or bottom 250 px of a story.", ref: "p.24–26" },
     { id: "Y8", g: "layout", sev: "major", f: ["document", "html"], t: "Brand Document Template", d: "Built on the Brand Document Template (or its HTML version for web pages and emails): a cover with the full Recykal logo top-left and a large Bold title (Poppins Bold 45 pt), then pages with section titles in Bold + Normal (22 pt), subject titles in Medium (18 pt), subheadings in Medium (12 pt) and body text in Poppins 10–15 pt, all in black #000000; the template's corner shapes and footer kept; no extra decorative shapes.", ref: "Brand Document Template" },
     { id: "Y7", g: "layout", sev: "minor", t: "Clean alignment", d: "Elements aligned to a grid with consistent spacing and one clear focal point; no clutter or overlapping elements.", ref: "Deck 2–16" },
@@ -156,7 +156,7 @@ const BRAND = (() => {
     { r: "W8", re: /\b(eco[- ]friendly|100% green|go green)\b/gi, sev: "tip", msg: (m) => `“${m}” is vague. Say what changes: tonnes recovered, CO₂ avoided, containers returned.` },
     { r: "W9", re: /\b(lorem ipsum|dolor sit amet|TBD|TBC|placeholder|insert (text|image|logo) here)\b|\[[^\]]{0,30}(insert|add|tbd)[^\]]{0,30}\]|\bXX+\b|\b00\/00\b/gi, sev: "error", msg: (m) => `Placeholder text left in: “${m}”.` },
     { r: "W9", re: /!{2,}|\?{2,}/g, sev: "warn", msg: () => "Use one exclamation or question mark at most." },
-    { r: "W9", re: /\b(\w+) \1\b/g, sev: "warn", test: (m) => !/^(\d+) \1$/.test(m) && !/^(that that|had had)$/i.test(m), msg: (m) => `Repeated word: “${m}”.` },
+    { r: "W9", re: /\b(\w+) \1\b/g, sev: "warn", test: (m) => !/^(\d+) \1$/.test(m) && !/^(\w{1,2}) \1$/.test(m) && !/^(that that|had had)$/i.test(m), msg: (m) => `Repeated word: “${m}”.` },
     // Recykal.Market language (RM §8): only when the text is about Recykal.Market.
     { r: "W11", when: MARKET, re: /\bguarantee(d|s)?\s+(?:\w+\s+){0,2}(prices?|rates?|buyers?|sellers?|sales?|orders?|supply|profits?|returns?)\b/gi, sev: "error", msg: (m) => `Don't promise “${m}”. Talk about price visibility, verified buyers and faster enquiries instead.` },
     { r: "W11", when: MARKET, re: /\b(cheapest|cheap scrap|lowest price|best price|grab now|final offer|waste sale|cheapest deal|sell everything)\b/gi, sev: "error", msg: (m) => `“${m}” sounds like a scrap bazaar. Use “Request pricing”, “Explore materials” or “List material”.` },
@@ -199,7 +199,7 @@ const BRAND = (() => {
     });
     if (opts.audience !== "Internal") {
       [["EPR", /extended producer responsibility/i], ["AFR", /alternative fuel/i], ["DRS", /deposit refund system/i]].forEach(([a, full]) => {
-        if (new RegExp("\\b" + a + "\\b").test(text) && !full.test(text)) out.push({ r: "W7", sev: "warn", quote: a, msg: `Spell out “${{ EPR: "Extended Producer Responsibility (EPR)", AFR: "Alternative Fuel & Raw Material (AFR)", DRS: "Deposit Refund System (DRS)" }[a]}” on first use.` });
+        if (new RegExp("\\b" + a + "\\b").test(text) && !full.test(text.replace(/\s+/g, " "))) out.push({ r: "W7", sev: "warn", quote: a, msg: `Spell out “${{ EPR: "Extended Producer Responsibility (EPR)", AFR: "Alternative Fuel & Raw Material (AFR)", DRS: "Deposit Refund System (DRS)" }[a]}” on first use.` });
       });
     }
     const caps = (text.match(/\b[A-Z]{5,}\b/g) || []).filter((w) => !ACRONYMS.has(w));
@@ -286,7 +286,7 @@ const BRAND = (() => {
   /** Score a checklist. results: {ruleId: {status: pass|fail|unsure|na}} → score, decision, six-group ratings. */
   function evaluate(format, results, cfg) {
     cfg = cfg || {}; const approveAt = cfg.approveAt || 85, changesAt = cfg.changesAt || 60;
-    let score = 100, cap = 100; const deductions = [], needsHuman = [], qc = {};
+    let score = 100, cap = 100, hold = false; const deductions = [], needsHuman = [], qc = {};
     groups.forEach(([g]) => { qc[g] = "pass"; });
     rules.forEach((r) => {
       const res = results[r.id]; const st = r.f.indexOf(format || "other") < 0 ? "na" : res ? res.status : "unsure";
@@ -294,11 +294,13 @@ const BRAND = (() => {
         score -= POINTS[r.sev]; deductions.push({ id: r.id, sev: r.sev, pts: POINTS[r.sev] });
         if (CAP[r.sev]) cap = Math.min(cap, CAP[r.sev]);
         qc[r.g] = r.sev === "minor" ? (qc[r.g] === "fail" ? "fail" : "minor") : "fail";
-      } else if (st === "unsure" && r.sev !== "minor") needsHuman.push(r.id);
+      } else if (st === "unsure") { if (r.sev !== "minor") needsHuman.push(r.id); if (r.hold) hold = true; }
     });
     score = Math.max(0, Math.min(score, cap));
+    // An unconfirmed template never gets an approval score: it stays just under the pass mark until someone confirms it by eye.
+    const held = hold && score >= approveAt; if (held) score = approveAt - 1;
     const decision = score >= approveAt ? "approved" : score >= changesAt ? "changes" : "rejected";
-    return { score: score, decision: decision, qc: qc, deductions: deductions, needsHuman: needsHuman };
+    return { score: score, decision: decision, held: held, qc: qc, deductions: deductions, needsHuman: needsHuman };
   }
 
   return { colourFindings, copyMeasured, PIXEL_MIN_PCT, smallOffPalette, primary, secondary, SECONDARY_SHARE, products, templateAccents, gradients, contact, year, groups, rules, ruleById, POINTS, CAP, facts, copyRules, ACRONYMS,

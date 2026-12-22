@@ -615,14 +615,14 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
       "Every figure matches the approved fact sheet"] },
     square: { name: "Social post", size: "1:1 · 1080 × 1080", tpl: "square", checks: [
       "Logo with the “Sustainable Circularity” tagline sits top-left, 50 px from the edges",
-      "www.recykal.com sits bottom-left with the black bar underneath",
+      "www.recykal.com sits bottom-left, and the black strip under it touches the bottom edge of the page",
       "Headline in Poppins Bold; supporting text in Poppins Regular or Medium",
       "Logo is black on white or white on black, never on a colour or photo",
       "All text stays inside the 50 px margin",
       "Caption, hashtags and tags proofread"] },
     portrait: { name: "Portrait post", size: "4:5 · 1080 × 1350", tpl: "portrait", checks: [
       "Logo with the “Sustainable Circularity” tagline sits top-left, 50 px from the edges",
-      "www.recykal.com sits bottom-left with the black bar underneath",
+      "www.recykal.com sits bottom-left, and the black strip under it touches the bottom edge of the page",
       "Headline in Poppins Bold; supporting text in Poppins Regular or Medium",
       "Logo is black on white or white on black, never on a colour or photo",
       "Key message sits in the centre square so it survives the grid crop",
@@ -1454,14 +1454,14 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
     C1: "Only Recykal colours", C2: "Product colours only on that product", C3: "No colour gradients", C4: "Text easy to read on its background",
     T1: "Poppins font only", T2: "Headings in bold", T3: "No all-caps sentences or text effects",
     Y1: "Right page size", Y2: "Slides follow the Recykal deck", Y3: "Footer on every page", Y4: "Corner shapes from the template",
-    Y5: "Logo and website in the right places", Y6: "Text inside the margins", Y7: "Neat alignment", Y8: "Built on the Brand Document Template",
+    Y5: "Follows the social media template", Y6: "Text inside the margins", Y7: "Neat alignment", Y8: "Built on the Brand Document Template",
     I1: "Sharp, undistorted pictures", I2: "Real Recykal pictures", I3: "Matching icons", I4: "Partner logos smaller than Recykal's", I5: "No watermarked or copied images",
     W1: "Company name written “Recykal”", W2: "Funding written “$68M+ raised to date”", W3: "Numbers match the fact sheet", W4: "Product names spelled right",
     W5: "Respectful words", W6: "Indian/British spelling", W7: "Short forms spelled out first", W8: "Claims backed by proof", W9: "No typos or placeholder text",
     W10: "Correct contact details", W11: "Recykal.Market wording",
   };
   const EYE_WORD = { L1: "the logo", L2: "the logo", L3: "the logo", L4: "the logo", L5: "the logo", L6: "the logo", L7: "product logos", I1: "pictures", I2: "pictures", I3: "icons", I4: "partner logos", I5: "pictures",
-    Y7: "alignment", W9: "spelling", C3: "colours", T1: "fonts", C1: "colours", C4: "readability", Y2: "slide layout", Y4: "slide layout", Y5: "layout", Y6: "margins", Y1: "page size", Y8: "the template", T2: "fonts", T3: "fonts", C2: "colours" };
+    Y7: "alignment", W9: "spelling", C3: "colours", T1: "fonts", C1: "colours", C4: "readability", Y2: "slide layout", Y4: "slide layout", Y5: "the social media template", Y6: "margins", Y1: "page size", Y8: "the template", T2: "fonts", T3: "fonts", C2: "colours" };
   const FIX_LABEL = { critical: "Must fix", major: "Should fix", minor: "Small fix" };
   const plainName = (id) => PLAIN[id] || (BRAND.ruleById[id] || {}).t || id;
   /** The check result as a one-page HTML report: opens in any browser and prints to PDF. */
@@ -2501,7 +2501,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     Y2: ["The cover (slide 1) isn't on black; the last slide isn't the “Thank You!” closing slide.", "", "Rebuild on the master deck: cover on black with the full logo, title top-left and the Recykal mark top-right on inner slides, and the “Thank You!” closing slide with the contact details."],
     Y3: [`No “Private & Confidential” / “© ${BRAND.year}, All rights reserved” footer on slides 4, 5, 6, 7.`, "slides 4, 5, 6, 7", "Rebuild these slides on the master deck layouts, or add the footer exactly as in the master deck."],
     Y4: ["The green diagonal top-left or the purple diagonal bottom-right is missing on slides 8, 9.", "slides 8, 9", "Use the master deck layouts, which carry both accents."],
-    Y5: ["www.recykal.com isn't on it.", "", "Start from the digital template: logo with tagline top-left inside the margin, www.recykal.com bottom-left with the short black bar beneath it."],
+    Y5: ["Doesn't follow the template. The black strip floats 54 px above the bottom edge; in the template it touches the bottom edge.", "", "Move the black strip down so it touches the bottom edge of the page. Or start again from the template in the Brand kit."],
     Y6: ["Text outside the margins: “Join the circular economy” (page 1).", "", "Keep text at least 50 px from the edges."],
     I1: ["Low resolution: slide 9 (640 px wide, shown at about 1344 px).", "", "Reset the picture's proportions (hold Shift while resizing) and replace low-resolution pictures with larger originals."],
     W6: ["Found “organization”, “color”.", "", "Use the -ise spelling: “organisation”. Use “colour”."],
@@ -2537,7 +2537,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
         fonts: kind === "image" ? [] : [{ name: "Poppins-Regular", count: 1118, ok: true }, { name: "Poppins-Bold", count: 286, ok: true }].concat(fails.T1 ? [{ name: "Montserrat", count: 412, ok: false }] : []),
         offPalette: [].concat(fails.C1 ? [{ hex: "#FF9900", nearest: null, where: "slide 5", count: 6, kind: "off" }] : [], fails.C2 ? [{ hex: "#FB4A59", nearest: "#005DFF", where: "slide 7", count: 2, kind: "product", product: "EPR Platform" }] : []),
         footerMissing: fails.Y3 ? [4, 5, 6, 7] : [], copy: copyHits || [], notes: [] },
-      checkedAt: new Date().toISOString(), simulated: true }, score: ev.score, decision: ev.score < 85 ? ev.decision : "pending", qc: ev.qc, needsHuman: ev.needsHuman };
+      checkedAt: new Date().toISOString(), simulated: true }, score: ev.score, decision: ev.score < 85 && !ev.held ? ev.decision : "pending", qc: ev.qc, needsHuman: ev.needsHuman };
   }
   function demoAiRun(entry, extra) {
     const format = FORMATS[entry.format] ? entry.format : "other";

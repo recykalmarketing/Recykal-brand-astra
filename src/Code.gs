@@ -589,7 +589,7 @@ function saveAutoCheck(uid, sid, report) {
   rep.deductions = ev.deductions; rep.needsHuman = ev.needsHuman; rep.eye = rep.checks.filter((c) => c.by === "reviewer").map((c) => c.id);
   rep.criteria = {}; BRAND.groups.forEach(([g]) => { rep.criteria[g] = { rating: ev.qc[g], feedback: fails.filter((c) => BRAND.ruleById[c.id].g === g).map((c) => c.evidence).join(" ").slice(0, 600) || "No measured problem." }; });
   // Measured failures go straight back; everything else waits for the brand team's eye check.
-  const status = ev.score < CONFIG.APPROVE_AT ? ev.decision : "inreview";
+  const status = ev.score < CONFIG.APPROVE_AT && !ev.held ? ev.decision : "inreview";   // held: only the template is unconfirmed, so a person looks
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   let rv;
   try {
