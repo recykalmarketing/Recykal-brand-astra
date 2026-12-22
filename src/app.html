@@ -505,13 +505,13 @@ dialog.drawer .dlg { max-height: 100dvh; }
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 9px; font-weight: 500; font-size: 13px; z-index: 70; box-shadow: var(--shadow); max-width: calc(100vw - 32px); }
 .notice { border-radius: var(--radius); padding: 12px 14px; background: var(--warn-soft); color: var(--warn); font-size: 13px; font-weight: 500; }
 /* Sign-in: form on the left (theme-aware), fixed brand visual on the right */
-.login { position: fixed; inset: 0; z-index: 100; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); grid-template-rows: minmax(0, 1fr) auto; background: var(--card); overflow-y: auto; }
+.login { position: fixed; inset: 0; z-index: 100; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); grid-template-rows: minmax(min-content, 1fr) auto; background: var(--card); overflow-y: auto; }
 .lg-left { display: grid; grid-template-rows: auto 1fr; gap: 24px; padding-block: max(28px, env(safe-area-inset-top, 0px)) 24px; padding-left: max(40px, env(safe-area-inset-left, 0px)); padding-right: 40px; min-height: 100%; }
 .lg-logo { width: 176px; height: auto; display: block; background: #fff; border-radius: 10px; box-sizing: content-box; }
 :root[data-ui="dark"] .lg-logo { padding: 10px 12px; }
 .lg-card { align-self: center; justify-self: center; width: min(430px, 100%); display: grid; gap: 18px; }
 .lg-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
-.lg-card h1 { font-size: 34px; line-height: 1.15; font-weight: 400; letter-spacing: -.01em; margin-top: -8px; }
+.lg-card h1 { font-size: 34px; line-height: 1.15; font-weight: 400; letter-spacing: -.01em; }
 .lg-prod { white-space: nowrap; } .lg-prod b { font-weight: 700; }
 .lg-sub { color: var(--muted); font-size: 14.5px; margin-top: -6px; }
 .lg-account { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--card); box-shadow: var(--shadow); min-width: 0; }
@@ -886,7 +886,6 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
       h("section", { class: "lg-left" },
         h("img", { class: "lg-logo", src: LOGO_URI, alt: "Recykal — Sustainable Circularity" }),
         h("div", { class: "lg-card" },
-          h("div", { class: "lg-eyebrow", text: "Recykal brand portal" }),
           h("h1", null, "Sign in to ", h("span", { class: "lg-prod" }, "Brand ", h("b", { text: "Astra" }))),
           h("p", { class: "lg-sub", text: "Run a Brand QC on your deck or post, submit it for review, and track every review in one place. Employees and the brand team sign in the same way." }),
           msg ? h("div", { class: "notice", text: msg }) : null,
@@ -900,7 +899,6 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
       h("section", { class: "lg-left" },
         h("img", { class: "lg-logo", src: LOGO_URI, alt: "Recykal — Sustainable Circularity" }),
         h("div", { class: "lg-card" },
-          h("div", { class: "lg-eyebrow", text: "Recykal brand portal" }),
           h("h1", null, "Open ", h("span", { class: "lg-prod" }, "Brand ", h("b", { text: "Astra" })), " from its company link"),
           h("p", { class: "lg-sub", text: "Brand Astra runs on Recykal's Google Workspace. Open the link the brand team shared and sign in with your @recykal.com Google account." }),
           h("div", { class: "lg-secure", text: "Setting it up? Deploy this file with Google Apps Script, as SETUP.md describes." }))),
@@ -953,6 +951,7 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
 
   // ---------- shell render ----------
   function render() {
+    if (S.ready && !S.isAdmin && ["queue", "reports", "team"].includes(S.view)) S.view = "overview";   // brand team screens, opened from a link by an employee
     renderNav(); renderSide(); renderTop();
     if (!S.ready) return;
     const v = $("#view"); const y = window.scrollY;
@@ -1396,14 +1395,13 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
       !rows.length ? h("div", { class: "empty" }, h("strong", { text: "No submissions yet" }), h("span", { text: "Share this page with the organization. Submissions land here for review." })) :
       !list.length ? h("div", { class: "empty" }, h("strong", { text: f.status === "open" ? "Nothing waiting for review" : "No submissions match these filters" }), h("span", { text: f.status === "open" ? "You're all caught up." : "Try another status or request." })) :
       h("div", { class: "table-wrap" }, h("table", null,
-        h("thead", null, h("tr", null, ["Submitted by", "Work", "Needed by", "Pre-check", "Waiting", "QC", "Status"].map((t) => h("th", { text: t })))),
+        h("thead", null, h("tr", null, ["Submitted by", "Work", "Needed by", "Waiting", "QC", "Status"].map((t) => h("th", { text: t })))),
         h("tbody", null, list.map((r) => { const b = r.sub.briefId && briefById(r.sub.briefId); const p = prof(r.uid);
           return h("tr", { class: "click", tabindex: "0", onclick: () => openReview(r), onkeydown: (e) => { if (e.key === "Enter") openReview(r); } },
             h("td", null, h("div", { class: "person" }, p.avatarUrl ? h("img", { src: p.avatarUrl, alt: "" }) : null, h("div", { style: "min-width:0" }, h("div", { class: "nm", text: p.name || "Someone" }), h("div", { class: "small", text: r.sub.team || "" })))),
             h("td", null, h("div", { style: "font-weight:500", text: r.sub.title }), h("div", { class: "small", text: [r.sub.kind + ((r.sub.version || 1) > 1 ? ` · v${r.sub.version}` : ""), r.sub.channel, b ? "For: " + b.title : "", r.late ? "late for request" : ""].filter(Boolean).join(" · ") })),
             h("td", { class: "tnum" }, r.sub.neededBy ? h("span", { class: urgency(r.sub) === "urgent" ? "chip fail" : urgency(r.sub) === "soon" ? "chip minor" : "", text: (urgency(r.sub) === "urgent" ? "Urgent · " : "") + fmtDeadline(r.sub.neededBy) }) : "—",
               r.sub.audience === "External" ? h("div", { class: "small", text: "External" }) : null),
-            h("td", null, scoreBadge(r.sub.precheck ? r.sub.precheck.score : null)),
             h("td", { class: "tnum" }, isOpen(r.status) ? waitChip(r.sub.submittedAt) : r.rev && r.rev.at ? h("span", { class: "small", text: "took " + fmtDays(workDays(r.sub.submittedAt, new Date(r.rev.at).getTime())) }) : "—"),
             h("td", null, scoreBadge(r.score)), h("td", null, pill(r.status), r.humanReq ? h("div", null, h("span", { class: "chip minor", style: "margin-top:4px", text: "Human review requested" })) : null, r.status === "inreview" && r.rev ? h("div", { class: "small", text: r.rev.by === S.uid ? "by you" : "by " + firstName(r.rev.by) }) : null,
               threadOf(r.uid, r.sid).length ? h("div", { class: "small", text: `💬 ${threadOf(r.uid, r.sid).length}` }) : null));
@@ -1445,7 +1443,7 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
         h("div", null, h("div", { class: "small", text: `Approval ID · quote it when you publish or share this externally` }), h("b", { class: "tnum", text: approvalId(r.sid, rev.at) })),
         h("button", { class: "btn btn-ghost btn-sm", onclick: () => copyText(approvalId(r.sid, rev.at)) }, "Copy")) : null,
       sub.link ? h("div", null, h("a", { href: sub.link, target: "_blank", rel: "noopener", style: "font-size:13px;font-weight:500" }, linkLabel(sub.link) + " ↗")) : null,
-      rev && rev.ai && (reviewed || rev.by === "ai") ? aiReport(rev.ai, reviewed && rev.by === "ai" ? r.score : null, { title: rev.by !== "ai" ? "Automatic check" : reviewed ? undefined : "Passed the automatic check: the brand team checks the rest by eye" }) : null,
+      rev && rev.ai && (reviewed || rev.by === "ai") && !(r.status === "approved" && rev.by !== "ai") ? aiReport(rev.ai, reviewed && rev.by === "ai" ? r.score : null, { title: rev.by !== "ai" ? "Automatic check" : reviewed ? undefined : "Passed the automatic check: the brand team checks the rest by eye" }) : null,
       reviewed && rev && rev.by !== "ai" && (rev.comment || flagged.length) ? h("div", { class: "feedback" },
         h("div", { class: "small", text: `Brand team feedback · ${fmtDateTime(rev.at)}` }),
         flagged.length ? h("div", { class: "chips" }, flagged.map(([k, l]) => h("span", { class: "chip " + rev.qc[k], text: `${l}: ${rev.qc[k] === "fail" ? "fail" : "minor"}` }))) : null,
@@ -1649,7 +1647,8 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     if (/\.pptx$/i.test(f.name) || /presentationml/.test(f.type)) return "slide";
     if (/\.html?$/i.test(f.name) || f.type === "text/html") return "html";
     let r = null;
-    try { if (/^image\//.test(f.type)) { const b = await createImageBitmap(f); r = b.width / b.height; b.close && b.close(); } } catch (e) {}
+    try { if (/^image\//.test(f.type)) { const b = await createImageBitmap(f); r = b.width / b.height; b.close && b.close(); }
+      else if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") { r = await BRAND_CHECK.pdfRatio(f); if (Math.abs(r - 8.5 / 11) < 0.005) return "document"; } } catch (e) {}
     if (r == null) return null;
     const best = Object.entries({ slide: 16 / 9, square: 1, portrait: 0.8, story: 0.5625, document: 210 / 297 }).sort((a, b) => Math.abs(a[1] - r) - Math.abs(b[1] - r))[0];
     return Math.abs(best[1] - r) / best[1] < 0.03 ? (best[0] === "slide" && S.qc.format === "landscape" ? "landscape" : best[0]) : null;
@@ -1687,8 +1686,8 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
         q.fileErr = ""; q.fileReport = null; render();
         q.formatNote = "";
         guessFormat(f).then((k) => { if (!k || !q.upload || q.upload.file !== f || k === q.format) return;
-          if (q.formatChosen) q.formatNote = `This file's shape looks like ${FORMATS[k].name} (${FORMATS[k].size}), but you chose ${FORMATS[q.format].name}. Change it below if that's wrong.`;
-          else { q.formatNote = `Set to ${FORMATS[k].name} from the file's shape. Change it below if that's wrong.`; q.format = k; q.checks = {}; }
+          if (q.formatChosen) q.formatNote = `This file's shape looks like ${FORMATS[k].name} (${FORMATS[k].size}), but you chose ${FORMATS[q.format].name}. Change it above if that's wrong.`;
+          else { q.formatNote = `Set to ${FORMATS[k].name} from the file's shape. Change it above if that's wrong.`; q.format = k; q.checks = {}; }
           render(); });
       };
       const removeFile = () => {
@@ -2550,9 +2549,8 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
           if (role === "marketing" && !o.isAdmin) { showAccess(); btn.disabled = true; btn.firstChild.textContent = label; return; }
           try { done(Object.assign(o.isNew ? await o.onSave(name.value.trim(), team.value) : { name: o.name, team: o.team }, { role })); }
           catch (x) { err.textContent = x.message || "Couldn't sign you in. Try again."; btn.disabled = false; btn.firstChild.textContent = label; } } },
-        h("div", { class: "lg-eyebrow", text: "Recykal brand portal" }),
         h("h1", null, "Sign in to ", h("span", { class: "lg-prod" }, "Brand ", h("b", { text: "Astra" }))),
-        h("p", { class: "lg-sub", text: "Run a Brand QC, submit your Google Slides or Docs link, and track every review in one place." }),
+        h("p", { class: "lg-sub", text: "Run a Brand QC, submit your file or link for review, and track every review in one place." }),
         roleSeg ? h("div", { class: "field" }, h("label", { text: "Sign in as" }), roleSeg) : null,
         h("div", { class: "lg-account" },
           h("img", { src: o.avatarUrl, alt: "" }),
@@ -2741,7 +2739,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     const bad = checks.filter((c) => c.status === "fail").sort((a, b) => SEV_RANK[BRAND.ruleById[a.id].sev] - SEV_RANK[BRAND.ruleById[b.id].sev]);
     const eye = checks.filter((c) => c.by === "reviewer");
     const criteria = {}; BRAND.groups.forEach(([g]) => { criteria[g] = { rating: ev.qc[g], feedback: bad.filter((c) => BRAND.ruleById[c.id].g === g).map((c) => c.evidence).join(" ") || "No measured problem." }; });
-    const summary = bad.length ? `${bad.length === 1 ? "1 thing" : bad.length + " things"} to fix before you submit.` : "Nothing to fix.";
+    const summary = bad.length ? `${bad.length === 1 ? "1 thing" : bad.length + " things"} to fix.` : "Nothing to fix.";
     const kind = format === "slide" ? "pptx" : format === "other" ? "pdf" : "image";
     return { report: { v: 3, mode: "auto", format, summary, checks, criteria, fixes: bad.map((c) => (c.where ? c.where + ": " : "") + c.fix), deductions: ev.deductions, needsHuman: ev.needsHuman, eye: eye.map((c) => c.id),
       facts: { kind, pages: format === "slide" ? 14 : 1, ratio: fails.Y1 ? 1.333 : { slide: 1.778, landscape: 1.778, square: 1, portrait: 0.8, story: 0.563 }[format] || null,

@@ -1179,5 +1179,10 @@ const BRAND_CHECK = (() => {
     Y8: "Does it look like our document template: logo on the cover, page titles, footer and corner shapes?",
   };
 
-  return { run, read, templateLook, templateVerdict, flatColours, pixelsOf, contrast, HOW, fontLook, readWords, loadFonts };
+  /** Width ÷ height of a PDF's first page, to guess what kind of file it is. */
+  async function pdfRatio(file) {
+    const L = await pdfjs(), doc = await L.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+    try { const v = (await doc.getPage(1)).getViewport({ scale: 1 }); return v.width / v.height; } finally { doc.destroy(); }
+  }
+  return { run, read, pdfRatio, templateLook, templateVerdict, flatColours, pixelsOf, contrast, HOW, fontLook, readWords, loadFonts };
 })();

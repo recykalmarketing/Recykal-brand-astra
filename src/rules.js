@@ -146,6 +146,19 @@ const BRAND = (() => {
   const oldFigures = [["94,50,000", "MT", 0], ["7,80,00,000", "M", 1], ["1,50,00,000", "MWh", 2], ["84,00,000", "MT", 3]]
     .map(([n, unit, i]) => ({ n, i, re: new RegExp("(?<![\\d,])" + n + "\\s*\\+?\\s*" + unit, "i") }));
 
+  // Is a number about Recykal, or about India, another country, an event or one project? The nearest clue in the sentence decides.
+  // With no clue, only a number of about the same size as ours is taken for ours.
+  const OURS = /\brecykal\b|\bchanneli[sz]\w*|\bdiverted\b|\bwe\b|\bwe['’]ve\b|\bour (?:network|platform|ecosystem|partners?|marketplace|impact|journey)\b|\btrusts?\b|\btrusted\b|\bonboarded\b/gi;
+  const THEIRS = /\bindia['’]?s? (?:\w+ ){0,2}(?:generat|produc|creat|recycl|has\b|have\b|makes?\b|dumps?\b|throws?\b|emits?\b|uses?\b|annual|yearly)\w*|\b(?:generat|produc)(?:es?|ed|ing)\b|\b(?:world|worldwide|global|globally|countries|country|nation|cities|humans|people)\b|\b(?:a|per|every|each) year\b|\b(?:annually|yearly|per annum)\b|\btargets?\b|\bby 20\d\d\b|\b(?:cpcb|germany|norway|sweden|finland|denmark|lithuania|netherlands|europe|china|usa)\b|\b(?:joined|joining|attended|attending|participated|exhibitors?|events?|summit|booth|stall)\b/gi;
+  const PROJECT = /\bfor (?:one|a|an|this|each) (?:\w+ )?(?:client|brand|company|customer|city|site)\b|\b(?:project|pilot|plant|facility)\b/i;
+  function aboutUs(text, at, len, ratio) {
+    const before = text.slice(Math.max(0, at - 110), at).split(/[.!?;•|](?=\s)|\n\s*\n/).pop(), after = text.slice(at + len, at + len + 110).split(/[.!?;•|](?=\s|$)|\n\s*\n/)[0];
+    if (PROJECT.test(before + " # " + after)) return false;
+    const gap = (re) => { let g = Infinity; for (const m of before.replace(/\s/g, " ").matchAll(re)) g = Math.min(g, before.length - m.index - m[0].length); for (const m of after.replace(/\s/g, " ").matchAll(re)) g = Math.min(g, m.index); return g; };
+    const ours = gap(OURS), theirs = gap(THEIRS);
+    return ours === Infinity && theirs === Infinity ? ratio >= 0.3 && ratio <= 3 : ours <= theirs;
+  }
+
   const MARKET = /\brecykal\.?\s?market\b|\bmarketplace\b/i;
   // Copy rules. Each hit points at a rule; "tip" hits are shown but never fail a rule. "when": the text must match it.
   const copyRules = [
@@ -215,7 +228,7 @@ const BRAND = (() => {
     factChecks.forEach((fc) => {
       fc.re.lastIndex = 0; let m; const seen = {};
       while ((m = fc.re.exec(text))) {
-        const n = num(m[1] || m[2]); if (!n || n === fc.ok || (fc.atLeast && n >= fc.ok) || seen[m[0]]) continue; seen[m[0]] = 1;
+        const n = num(m[1] || m[2]); if (!n || n === fc.ok || (fc.atLeast && n >= fc.ok) || seen[m[0]] || !aboutUs(text, m.index, m[0].length, n / fc.ok)) continue; seen[m[0]] = 1;
         out.push({ r: "W3", sev: "error", quote: m[0].trim(), msg: `Change “${m[0].trim()}” to “${fc.say}”.` });
       }
     });
@@ -229,7 +242,7 @@ const BRAND = (() => {
       while ((m = im.re.exec(text))) {
         const n = num(m[1]) * (m[2] ? SCALE[m[2][0].toLowerCase()] : 1), off = n / im.ok;
         // One of our other approved impact figures next to this label is a slide read row by row, not a mistake.
-        if (off < 0.3 || off > 3 || flagged[m[1]] || impact.some((x) => Math.abs(n / x.ok - 1) <= 0.005)) continue; flagged[m[1]] = 1;
+        if (off < 0.3 || off > 3 || flagged[m[1]] || impact.some((x) => Math.abs(n / x.ok - 1) <= 0.005) || !aboutUs(text, m.index, m[0].length, off)) continue; flagged[m[1]] = 1;
         out.push({ r: "W3", sev: "error", quote: m[0].trim(), msg: `Change “${m[0].trim()}” to “${im.say}”.` });
       }
     });
