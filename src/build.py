@@ -2,6 +2,7 @@
 
 rules.js is the Recykal brand rulebook. It goes at the top of Code.gs and replaces the
 /*@BRAND_RULES@*/ marker in app.html, so the server and the page always use the same rules.
+prompts.js is the Prompt Library (it reads the rulebook); it replaces /*@BRAND_PROMPTS@*/.
 check.js is the automatic check (no AI) that runs on the file in the browser; it replaces /*@BRAND_CHECK@*/.
 
 Outputs (in the parent folder):
@@ -22,10 +23,12 @@ IN_REPO = os.path.exists(os.path.join(OUT, "server.js"))   # run from src/ insid
 app = open(os.path.join(HERE, "app.html"), encoding="utf-8").read()
 rules = open(os.path.join(HERE, "rules.js"), encoding="utf-8").read()
 check = open(os.path.join(HERE, "check.js"), encoding="utf-8").read()
+prompts = open(os.path.join(HERE, "prompts.js"), encoding="utf-8").read()
 code = rules + "\n" + open(os.path.join(HERE, "Code.gs"), encoding="utf-8").read()
 assert app.count("/*@BRAND_RULES@*/") == 1, "app.html needs one /*@BRAND_RULES@*/ marker"
 assert app.count("/*@BRAND_CHECK@*/") == 1, "app.html needs one /*@BRAND_CHECK@*/ marker"
-app = app.replace("/*@BRAND_RULES@*/", rules).replace("/*@BRAND_CHECK@*/", check)
+assert app.count("/*@BRAND_PROMPTS@*/") == 1, "app.html needs one /*@BRAND_PROMPTS@*/ marker"
+app = app.replace("/*@BRAND_PROMPTS@*/", prompts).replace("/*@BRAND_RULES@*/", rules).replace("/*@BRAND_CHECK@*/", check)
 DEMO = "--demo" in sys.argv
 
 def page(app, demo):
@@ -69,7 +72,7 @@ else:
         open(os.path.join(repo, "app", "Code.gs"), "w", encoding="utf-8").write(code)
         open(os.path.join(repo, "app", "Demo.html"), "w", encoding="utf-8").write(demo_full)
         os.makedirs(os.path.join(repo, "src"), exist_ok=True)
-        for f in ("app.html", "rules.js", "check.js", "Code.gs", "build.py"):
+        for f in ("app.html", "rules.js", "check.js", "prompts.js", "Code.gs", "build.py"):
             shutil.copyfile(os.path.join(HERE, f), os.path.join(repo, "src", f))
 
 # Syntax-check the page script and the server code with Node, if available.

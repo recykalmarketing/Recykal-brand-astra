@@ -130,45 +130,45 @@ const BRAND = (() => {
   // Copy rules. Each hit points at a rule; "tip" hits are shown but never fail a rule. "when": the text must match it.
   const copyRules = [
     { r: "W1", re: /\b(recycal|recykle|recykel|recykall|rekykal|re-kykal|recykl|recykel)\b/gi, sev: "error", msg: (m) => `Spell the company name “Recykal”, not “${m}”.` },
-    { r: "W1", re: /(?<![\w.@/-])recykal(?![\w.@])/g, sev: "warn", msg: () => "Write “Recykal” with a capital R. The lowercase form belongs only to the logo." },
+    { r: "W1", re: /(?<![\w.@/-])recykal(?![\w.@])/g, sev: "warn", msg: () => "Write “Recykal” with a capital R. Only the logo uses a small r." },
     // Capitals inside a sentence only: a label set all in capitals as a design style ("HOW RECYKAL HELPS") is fine.
     { r: "W1", re: /\bRECYKAL\b/g, sev: "warn", ctx: (t, i) => { const before = (t.slice(Math.max(0, i - 40), i).match(/([A-Za-z]{2,})[^A-Za-z]*$/) || [])[1], after = (t.slice(i + 7, i + 47).match(/^[^A-Za-z]*([A-Za-z]{2,})/) || [])[1];
       const caps = (w) => !!w && w === w.toUpperCase(); return !(caps(before) || caps(after)); }, msg: () => "Write the company name as “Recykal”, not in capitals." },
     // Funding claims only: an amount next to raised / funding / investment.
-    { r: "W2", re: /(?:raised|funding|funded|investment|invested|series [a-f])[^.\n]{0,40}?(?:USD\s?|US\$|\$|₹|INR\s?)\s?\d[\d.,]*\s?(?:M|Mn|million|Cr|crore|B|bn|billion)\b\+?|(?:USD\s?|US\$|\$|₹|INR\s?)\s?\d[\d.,]*\s?(?:M|Mn|million|Cr|crore|B|bn|billion)\b\+?[^.\n]{0,25}?(?:raised|funding|investment)/gi, sev: "error", test: (m) => !/\$\s?68\s?(M|Mn|million)/i.test(m), msg: (m) => `“${m}” isn't the approved funding figure. Use “$68M+ raised to date”.` },
+    { r: "W2", re: /(?:raised|funding|funded|investment|invested|series [a-f])[^.\n]{0,40}?(?:USD\s?|US\$|\$|₹|INR\s?)\s?\d[\d.,]*\s?(?:M|Mn|million|Cr|crore|B|bn|billion)\b\+?|(?:USD\s?|US\$|\$|₹|INR\s?)\s?\d[\d.,]*\s?(?:M|Mn|million|Cr|crore|B|bn|billion)\b\+?[^.\n]{0,25}?(?:raised|funding|investment)/gi, sev: "error", test: (m) => !/\$\s?68\s?(M|Mn|million)/i.test(m), msg: (m) => `“${m}” isn't our funding figure. Write “$68M+ raised to date”.` },
     { r: "W2", re: /\$\s?68\s?(M|Mn|million)(?!\+)/gi, sev: "warn", msg: () => "Write the funding figure exactly as “$68M+ raised to date”." },
-    { r: "W4", re: /\bdeposit[- ]return (system|scheme)s?\b/gi, sev: "error", msg: () => "The product is the “Deposit Refund System (DRS)”." },
-    { r: "W4", re: /\bRe-?tearn\b|\bRETEARN\b|\bReTearn\b/g, sev: "warn", test: (m) => m !== "Retearn", msg: () => "The hardware arm is written “Retearn”." },
-    { r: "W4", re: /\bReklaim\b|\bRe-klaim\b|\bRECLAIM (Ace|Pro|Neo|Mini|Go)\b|\breclaim (Ace|Pro|Neo|Mini|Go)\b/g, sev: "warn", msg: () => "Device names are lowercase “reklaim”: reklaim Ace, Pro, Neo, Mini, Go." },
-    { r: "W4", re: /\bRecykal ?Market(?!place)\b|\brecykal market\b|\bRecykal\. Market\b/gi, sev: "warn", test: (m) => m !== "Recykal.Market", msg: () => "The marketplace brand is written “Recykal.Market”." },
-    { r: "W4", re: /\bRe-think\s?\+|\bReThink\s?\+?|\bRETHINK\s?\+|\bRethink \+/g, sev: "warn", msg: () => "The product is written “Rethink+”." },
-    { r: "W4", re: /\bRe-?style\b|\bRESTYLE\b/g, sev: "warn", test: (m) => m !== "Restyle" && m !== "restyle", msg: () => "The product is written “Restyle”." },
-    { r: "W4", re: /\bDDRS\b|\bD-DRS\b/g, sev: "warn", msg: () => "The product is written “dDRS”." },
-    { r: "W4", re: /\b(Rezolve|Resolv|ReZolv|REZOLV)\b/g, sev: "warn", msg: () => "The product is spelled “Rezolv”." },
+    { r: "W4", re: /\bdeposit[- ]return (system|scheme)s?\b/gi, sev: "error", msg: () => "Write “Deposit Refund System (DRS)”." },
+    { r: "W4", re: /\bRe-?tearn\b|\bRETEARN\b|\bReTearn\b/g, sev: "warn", test: (m) => m !== "Retearn", msg: () => "Write it as “Retearn”." },
+    { r: "W4", re: /\bReklaim\b|\bRe-klaim\b|\bRECLAIM (Ace|Pro|Neo|Mini|Go)\b|\breclaim (Ace|Pro|Neo|Mini|Go)\b/g, sev: "warn", msg: () => "Write “reklaim” in small letters: reklaim Ace, Pro, Neo, Mini, Go." },
+    { r: "W4", re: /\bRecykal ?Market(?!place)\b|\brecykal market\b|\bRecykal\. Market\b/gi, sev: "warn", test: (m) => m !== "Recykal.Market", msg: () => "Write it as “Recykal.Market”, with a dot and no space." },
+    { r: "W4", re: /\bRe-think\s?\+|\bReThink\s?\+?|\bRETHINK\s?\+|\bRethink \+/g, sev: "warn", msg: () => "Write it as “Rethink+”." },
+    { r: "W4", re: /\bRe-?style\b|\bRESTYLE\b/g, sev: "warn", test: (m) => m !== "Restyle" && m !== "restyle", msg: () => "Write it as “Restyle”." },
+    { r: "W4", re: /\bDDRS\b|\bD-DRS\b/g, sev: "warn", msg: () => "Write it as “dDRS”." },
+    { r: "W4", re: /\b(Rezolve|Resolv|ReZolv|REZOLV)\b/g, sev: "warn", msg: () => "Write it as “Rezolv”." },
     { r: "W4", re: /\bE-?P-?R Loop\b/gi, sev: "tip", msg: () => "Product logos call it “EPR Platform”." },
     { r: "W5", re: /\brag[- ]?pickers?\b|\bkabadiwala?s?\b/gi, sev: "error", msg: () => "Say “waste collectors” or “informal waste workers”." },
     { r: "W5", re: /\b(garbage|trash|rubbish|junk)\b/gi, sev: "warn", msg: (m) => `Say “waste” instead of “${m}”.` },
-    { r: "W6", re: /\bbehavior(al|s)?\b/gi, sev: "warn", msg: (m) => `Use “${m.replace(/behavior/i, (x) => x[0] + "ehaviour")}”.` },
-    { r: "W6", re: /\bcolor(s|ed|ful)?\b/gi, sev: "warn", msg: (m) => `Use “${m.replace(/olor/i, "olour")}”.` },
-    { r: "W6", re: /\b(organiz|recogniz|utiliz|prioritiz|optimiz|digitiz|minimiz|maximiz)(e|es|ed|ing|ation|ations)\b/gi, sev: "warn", msg: (m) => `Use the -ise spelling: “${m.replace(/iz/i, "is")}”.` },
+    { r: "W6", re: /\bbehavior(al|s)?\b/gi, sev: "warn", msg: (m) => `Write “${m.replace(/behavior/i, (x) => x[0] + "ehaviour")}”.` },
+    { r: "W6", re: /\bcolor(s|ed|ful)?\b/gi, sev: "warn", msg: (m) => `Write “${m.replace(/olor/i, "olour")}”.` },
+    { r: "W6", re: /\b(organiz|recogniz|utiliz|prioritiz|optimiz|digitiz|minimiz|maximiz)(e|es|ed|ing|ation|ations)\b/gi, sev: "warn", msg: (m) => `Write “${m.replace(/iz/i, "is")}”, with an s.` },
     { r: "W6", re: /\b(center|centers|fiber|liter|meter)\b/gi, sev: "tip", msg: (m) => `Indian/British spelling: “${m.replace(/er(s?)$/i, "re$1")}” (ignore if it's a proper name).` },
-    { r: "W8", re: /\b(world[- ]class|revolutionary|game[- ]chang(ing|er)|cutting[- ]edge|best[- ]in[- ]class|the best|number one|unmatched|unparalleled)\b/gi, sev: "tip", msg: (m) => `Back “${m}” with a number, award or source.` },
+    { r: "W8", re: /\b(world[- ]class|revolutionary|game[- ]chang(ing|er)|cutting[- ]edge|best[- ]in[- ]class|the best|number one|unmatched|unparalleled)\b/gi, sev: "tip", msg: (m) => `Give proof for “${m}”: a number, an award or a source.` },
     { r: "W8", re: /\b(eco[- ]friendly|100% green|go green)\b/gi, sev: "tip", msg: (m) => `“${m}” is vague. Say what changes: tonnes recovered, CO₂ avoided, containers returned.` },
-    { r: "W9", re: /\b(lorem ipsum|dolor sit amet|TBD|TBC|placeholder|insert (text|image|logo) here)\b|\[[^\]]{0,30}(insert|add|tbd)[^\]]{0,30}\]|\bXX+\b|\b00\/00\b/gi, sev: "error", msg: (m) => `Placeholder text left in: “${m}”.` },
-    { r: "W9", re: /!{2,}|\?{2,}/g, sev: "warn", msg: () => "Use one exclamation or question mark at most." },
-    { r: "W9", re: /\b(\w+) \1\b/g, sev: "warn", test: (m) => !/^(\d+) \1$/.test(m) && !/^(\w{1,2}) \1$/.test(m) && !/^(that that|had had)$/i.test(m), msg: (m) => `Repeated word: “${m}”.` },
+    { r: "W9", re: /\b(lorem ipsum|dolor sit amet|TBD|TBC|placeholder|insert (text|image|logo) here)\b|\[[^\]]{0,30}(insert|add|tbd)[^\]]{0,30}\]|\bXX+\b|\b00\/00\b/gi, sev: "error", msg: (m) => `“${m}” looks like sample text. Replace it with the real text, or delete it.` },
+    { r: "W9", re: /!{2,}|\?{2,}/g, sev: "warn", msg: () => "Use only one ! or ? at a time." },
+    { r: "W9", re: /\b(\w+) \1\b/g, sev: "warn", test: (m) => !/^(\d+) \1$/.test(m) && !/^(\w{1,2}) \1$/.test(m) && !/^(that that|had had)$/i.test(m), msg: (m) => `“${m}” is written twice. Delete one.` },
     // Recykal.Market language (RM §8): only when the text is about Recykal.Market.
-    { r: "W11", when: MARKET, re: /\bguarantee(d|s)?\s+(?:\w+\s+){0,2}(prices?|rates?|buyers?|sellers?|sales?|orders?|supply|profits?|returns?)\b/gi, sev: "error", msg: (m) => `Don't promise “${m}”. Talk about price visibility, verified buyers and faster enquiries instead.` },
-    { r: "W11", when: MARKET, re: /\b(cheapest|cheap scrap|lowest price|best price|grab now|final offer|waste sale|cheapest deal|sell everything)\b/gi, sev: "error", msg: (m) => `“${m}” sounds like a scrap bazaar. Use “Request pricing”, “Explore materials” or “List material”.` },
+    { r: "W11", when: MARKET, re: /\bguarantee(d|s)?\s+(?:\w+\s+){0,2}(prices?|rates?|buyers?|sellers?|sales?|orders?|supply|profits?|returns?)\b/gi, sev: "error", msg: (m) => `Don't promise “${m}”. Say that buyers are verified, prices are easy to see and enquiries are quick.` },
+    { r: "W11", when: MARKET, re: /\b(cheapest|cheap scrap|lowest price|best price|grab now|final offer|waste sale|cheapest deal|sell everything)\b/gi, sev: "error", msg: (m) => `“${m}” sounds like a street scrap sale. Say “Request pricing”, “Explore materials” or “List material”.` },
     { r: "W11", when: MARKET, re: /\b(brokerage|broker|scrap deal(ing|er)?s?|waste dumping|informal buyers?)\b/gi, sev: "warn", msg: (m) => `Avoid “${m}”. Recykal.Market is a verified B2B marketplace for recyclable materials.` },
-    { r: "W11", when: MARKET, re: /\b(waste revolution|save the planet|ban plastics?|say no to plastics?|anti[- ]plastic|plastic is evil|blockchain)\b/gi, sev: "warn", msg: (m) => `Avoid “${m}”. Keep sustainability as a business outcome: traceability and better material movement.` },
-    { r: "W11", when: MARKET, re: /\bwe recycle\b|\brecykal recycles\b|\brecycled by recykal\b/gi, sev: "warn", msg: () => "Don't imply Recykal physically recycles the material. It enables the trade between verified buyers and sellers." },
+    { r: "W11", when: MARKET, re: /\b(waste revolution|save the planet|ban plastics?|say no to plastics?|anti[- ]plastic|plastic is evil|blockchain)\b/gi, sev: "warn", msg: (m) => `Avoid “${m}”. Say what the business gains, such as knowing where its material came from.` },
+    { r: "W11", when: MARKET, re: /\bwe recycle\b|\brecykal recycles\b|\brecycled by recykal\b/gi, sev: "warn", msg: () => "Don't say Recykal recycles the material itself. We connect verified buyers and sellers." },
     { r: "W11", when: MARKET, re: /\b(trade|trading|directory|listing page)\b/gi, sev: "tip", msg: (m) => `Prefer “procure”, “source” or “list material” over “${m}”, unless it names a business line.` },
     { r: "W10", re: /\b(?:www\.)?recykal\.(?!com\b|market\b)[a-z]{2,}\b/gi, sev: "warn", msg: (m) => `The website is “www.recykal.com”, not “${m}”.` },
     { r: "W10", re: /\bmarketing@recykal\.(?!com\b)[a-z]+\b|\b(?:info|contact|hello)@recykal\.com\b/gi, sev: "warn", msg: () => "Use “marketing@recykal.com” as the contact email." },
     { r: "W10", re: /(?:\+91|\b91)[\s-]?\d[\d\s-]{8,12}\d/g, sev: "warn", test: (m) => m.replace(/\D/g, "").slice(-10) !== "7799996255", msg: (m) => `“${m}” isn't the company number. Use “+91 7799996255”, or check it's meant to be a personal number.` },
     { r: "Y3", re: /\bPrivate (and|&amp;) Confidential\b|\bprivate & confidential\b|\bPRIVATE & CONFIDENTIAL\b/g, sev: "warn", msg: () => "Write the footer exactly as “Private & Confidential”." },
-    { r: "Y3", re: /©\s?(\d{4})/g, sev: "error", test: (m) => Number(m.replace(/\D/g, "")) !== year, msg: (m) => `The copyright year is out of date: “${m}”. Use “© ${year}, All rights reserved”.` },
+    { r: "Y3", re: /©\s?(\d{4})/g, sev: "error", test: (m) => Number(m.replace(/\D/g, "")) !== year, msg: (m) => `The year is old: “${m}”. Write “© ${year}, All rights reserved”.` },
   ];
   const ACRONYMS = new Set(["RECYKAL", "EPR", "DRS", "DDRS", "AFR", "MRF", "MRFS", "ESG", "CPCB", "MOEFCC", "GST", "OEM", "OEMS", "IOT", "CSR", "PET", "HDPE", "RDF", "ELV", "APAC", "FMCG", "B2B", "SKU", "QR", "GS1", "PPT", "CEO", "COO", "CFO", "CSO", "CBO", "CIO", "CPO", "USD", "INR", "MEITY", "NULP", "ABBY", "HSBC", "SAMSUNG", "PEPSICO", "THANK", "YOU", "USPS"]);
 
@@ -194,16 +194,16 @@ const BRAND = (() => {
       fc.re.lastIndex = 0; let m; const seen = {};
       while ((m = fc.re.exec(text))) {
         const n = num(m[1] || m[2]); if (!n || n === fc.ok || (fc.atLeast && n >= fc.ok) || seen[m[0]]) continue; seen[m[0]] = 1;
-        out.push({ r: "W3", sev: "error", quote: m[0].trim(), msg: `Use the approved figure from the Recykal Brand Deck: “${fc.say}”.` });
+        out.push({ r: "W3", sev: "error", quote: m[0].trim(), msg: `The right number is “${fc.say}”. Use it exactly like that.` });
       }
     });
     if (opts.audience !== "Internal") {
       [["EPR", /extended producer responsibility/i], ["AFR", /alternative fuel/i], ["DRS", /deposit refund system/i]].forEach(([a, full]) => {
-        if (new RegExp("\\b" + a + "\\b").test(text) && !full.test(text.replace(/\s+/g, " "))) out.push({ r: "W7", sev: "warn", quote: a, msg: `Spell out “${{ EPR: "Extended Producer Responsibility (EPR)", AFR: "Alternative Fuel & Raw Material (AFR)", DRS: "Deposit Refund System (DRS)" }[a]}” on first use.` });
+        if (new RegExp("\\b" + a + "\\b").test(text) && !full.test(text.replace(/\s+/g, " "))) out.push({ r: "W7", sev: "warn", quote: a, msg: `Many people don't know “${a}”. The first time, write “${{ EPR: "Extended Producer Responsibility (EPR)", AFR: "Alternative Fuel & Raw Material (AFR)", DRS: "Deposit Refund System (DRS)" }[a]}”.` });
       });
     }
     const caps = (text.match(/\b[A-Z]{5,}\b/g) || []).filter((w) => !ACRONYMS.has(w));
-    if (caps.length > 2) out.push({ r: "T3", sev: "tip", quote: caps[0], msg: "Avoid all-caps words for emphasis. Use Poppins Bold instead." });
+    if (caps.length > 2) out.push({ r: "T3", sev: "tip", quote: caps[0], msg: "Don't use CAPITALS to make words stand out. Use Poppins Bold." });
     return out.slice(0, 40);
   }
 
@@ -237,6 +237,21 @@ const BRAND = (() => {
     return { kind: "off", nearest: np.dist <= 30 ? np.hex : null };         // no honest "closest" for a colour far from all of them
   }
 
+  /** An everyday name for a colour, such as “dark blue”, so nobody has to read a colour code. */
+  function plainColour(hex) {
+    const known = primary.concat(secondary).filter((p) => p[1].toUpperCase() === String(hex).toUpperCase())[0]; if (known) return known[0];
+    const [r, g, b] = hexRgb(hex).map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+    if (l > 0.97) return "white"; if (l < 0.05) return "black"; if (s < 0.1) return l > 0.75 ? "light grey" : l < 0.3 ? "dark grey" : "grey";
+    let hue = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hue = (hue * 60 + 360) % 360;
+    const base = hue < 12 ? "red" : hue < 42 ? (l > 0.72 ? "beige" : l < 0.4 || (s < 0.45 && l < 0.7) ? "brown" : "orange") : hue < 68 ? "yellow" : hue < 160 ? "green" : hue < 190 ? "teal" : hue < 255 ? "blue" : hue < 290 ? "purple" : hue < 345 ? "pink" : "red";
+    if (base === "beige" || base === "brown") return base;
+    return (l > 0.78 ? "light " : l < 0.32 ? "dark " : s < 0.3 ? "greyish " : "") + base;
+  }
+  const colourWords = (hex) => `${plainColour(hex)} (${hex})`;
+  const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const joinWords = (a) => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+
   /** Colour findings from measured colours [{hex, where, count}] → rows for the report and measured C1/C2 results. */
   function colourFindings(list, contextFor) {
     const byHex = {};
@@ -253,11 +268,11 @@ const BRAND = (() => {
     rows.sort((a, b) => b.count - a.count);
     const off = rows.filter((r) => r.kind === "off"), prod = rows.filter((r) => r.kind === "product");
     const m = {};
-    m.C1 = off.length ? { status: "fail", evidence: "Off-palette colours: " + off.slice(0, 6).map((o) => o.hex + (o.share ? "" : "") + (o.nearest ? ` (closest brand colour ${o.nearest})` : " (no Recykal colour is close)")).join(", ") + ".", where: off.map((o) => o.where).join(", ").split(", ").filter((w, i, a) => w && a.indexOf(w) === i).slice(0, 6).join(", "),
-      fix: "Replace " + off.slice(0, 4).map((o) => o.hex + " with " + (o.nearest || "a primary palette colour, such as Bright Green #1DC797 or Bright Blue #005DFF")).join("; ") + "." }
-      : { status: "pass", evidence: "Every measured colour is on the Recykal palette or neutral.", where: "", fix: "" };
-    m.C2 = prod.length ? { status: "fail", evidence: prod.slice(0, 4).map((p) => `${p.hex} comes from the ${p.product} palette but is used where the subject isn't ${p.product}`).join("; ") + ".", where: prod.map((p) => p.where).filter(String).slice(0, 4).join("; "), fix: "Use primary palette colours there, or keep product colours on that product's material." }
-      : { status: "pass", evidence: "Product colours appear only on their own product's material.", where: "", fix: "" };
+    m.C1 = off.length ? { status: "fail", evidence: `${cap1(joinWords(off.slice(0, 6).map((o) => colourWords(o.hex))))} ${off.length === 1 ? "isn't a Recykal colour" : "aren't Recykal colours"}.`, where: off.map((o) => o.where).join(", ").split(", ").filter((w, i, a) => w && a.indexOf(w) === i).slice(0, 6).join(", "),
+      fix: "Change the " + off.slice(0, 4).map((o) => colourWords(o.hex) + " to " + (o.nearest ? colourWords(o.nearest) : "a Recykal colour, such as Bright Blue (#005DFF) or Bright Green (#1DC797)")).join(", and the ") + "." }
+      : { status: "pass", evidence: "All the colours are Recykal colours, black, white or grey.", where: "", fix: "" };
+    m.C2 = prod.length ? { status: "fail", evidence: prod.slice(0, 4).map((p) => `${cap1(colourWords(p.hex))} belongs to ${p.product}, but this part isn't about ${p.product}`).join(". ") + ".", where: prod.map((p) => p.where).filter(String).slice(0, 4).join("; "), fix: "Use a main Recykal colour there, such as Bright Blue (#005DFF) or Bright Green (#1DC797)." }
+      : { status: "pass", evidence: "Each product's colours are used only for that product.", where: "", fix: "" };
     return { rows: rows, measured: m };
   }
 
@@ -268,9 +283,9 @@ const BRAND = (() => {
     COPY_RULE_IDS.forEach((id) => {
       if (ruleById[id].f.indexOf(format) < 0) return;
       const fails = hits.filter((x) => x.r === id && x.sev !== "tip");
-      if (fails.length) m[id] = { status: "fail", evidence: "Found " + fails.slice(0, 6).map((x) => x.quote ? `“${x.quote}”` : x.msg).join(", ") + ".", where: (m[id] && m[id].where) || "",
+      if (fails.length) m[id] = { status: "fail", evidence: "We found " + joinWords(fails.slice(0, 6).map((x) => x.quote ? `“${x.quote}”` : x.msg)) + " in the text.", where: (m[id] && m[id].where) || "",
         fix: fails.slice(0, 4).map((x) => x.msg).filter((v, i, a) => a.indexOf(v) === i).join(" ") };
-      else if (!m[id] && id !== "W9" && id !== "Y3" && String(text || "").trim()) m[id] = { status: "pass", evidence: "No issues in the text.", where: "", fix: "" };
+      else if (!m[id] && id !== "W9" && id !== "Y3" && String(text || "").trim()) m[id] = { status: "pass", evidence: "Nothing wrong in the text.", where: "", fix: "" };
     });
     return hits;
   }
@@ -303,6 +318,6 @@ const BRAND = (() => {
     return { score: score, decision: decision, held: held, qc: qc, deductions: deductions, needsHuman: needsHuman };
   }
 
-  return { colourFindings, copyMeasured, PIXEL_MIN_PCT, smallOffPalette, primary, secondary, SECONDARY_SHARE, products, templateAccents, gradients, contact, year, groups, rules, ruleById, POINTS, CAP, facts, copyRules, ACRONYMS,
+  return { colourFindings, copyMeasured, PIXEL_MIN_PCT, smallOffPalette, plainColour, colourWords, joinWords, primary, secondary, SECONDARY_SHARE, products, templateAccents, gradients, contact, year, groups, rules, ruleById, POINTS, CAP, facts, copyRules, ACRONYMS,
     checkCopy, classifyColour, evaluate, hexRgb, dist, nearest, isNeutral, productColours };
 })();

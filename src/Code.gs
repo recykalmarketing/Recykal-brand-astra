@@ -587,7 +587,7 @@ function saveAutoCheck(uid, sid, report) {
   const fails = rep.checks.filter((c) => c.status === "fail").sort((a, b) => SEV_ORDER_[BRAND.ruleById[a.id].sev] - SEV_ORDER_[BRAND.ruleById[b.id].sev]);
   rep.fixes = fails.map((c) => (c.where ? c.where + ": " : "") + (c.fix || c.evidence)).slice(0, 8);
   rep.deductions = ev.deductions; rep.needsHuman = ev.needsHuman; rep.eye = rep.checks.filter((c) => c.by === "reviewer").map((c) => c.id);
-  rep.criteria = {}; BRAND.groups.forEach(([g]) => { rep.criteria[g] = { rating: ev.qc[g], feedback: fails.filter((c) => BRAND.ruleById[c.id].g === g).map((c) => c.evidence).join(" ").slice(0, 600) || "No measured problem." }; });
+  rep.criteria = {}; BRAND.groups.forEach(([g]) => { rep.criteria[g] = { rating: ev.qc[g], feedback: fails.filter((c) => BRAND.ruleById[c.id].g === g).map((c) => c.evidence).join(" ").slice(0, 600) || "No problem found." }; });
   // Measured failures go straight back; everything else waits for the brand team's eye check.
   const status = ev.score < CONFIG.APPROVE_AT && !ev.held ? ev.decision : "inreview";   // held: only the template is unconfirmed, so a person looks
   const lock = LockService.getScriptLock(); lock.waitLock(20000);

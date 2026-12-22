@@ -367,10 +367,11 @@ textarea.field-in { resize: vertical; min-height: 90px; }
 .qc-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
 @media (max-width: 1100px) { .qc-layout { grid-template-columns: minmax(0, 1fr); } }
 .formats { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
-.fmt { appearance: none; border: 1.5px solid var(--line); background: var(--card); border-radius: 10px; padding: 10px; display: grid; gap: 8px; cursor: pointer; text-align: left; }
+.fmt { appearance: none; border: 1.5px solid var(--line); background: var(--card); border-radius: 10px; padding: 10px; display: grid; gap: 8px; align-content: start; cursor: pointer; text-align: left; }
 .fmt[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .fmt .art { background: #fff; border: 1px solid #E3E8F0; border-radius: 6px; display: grid; place-items: center; height: 92px; overflow: hidden; padding: 6px; }
-.fmt .art svg { max-height: 80px; max-width: 100%; width: auto; height: auto; }
+.fmt .art svg { max-height: 80px; max-width: 100%; width: auto; height: auto; box-shadow: 0 0 0 1px #D5DCE7; }
+.fmt .art svg.tw { width: 100%; } .fmt .art svg.tt { height: 78px; }   /* the real page shape, so the ratios can be told apart */
 .fmt b { font-size: 12.5px; font-weight: 600; }
 .fmt span { font-size: 11px; color: var(--muted); }
 .checks { display: grid; gap: 8px; }
@@ -412,6 +413,23 @@ textarea.field-in { resize: vertical; min-height: 90px; }
 
 /* Brand kit */
 .kit-nav { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Prompt library */
+.pl-layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 14px; align-items: start; }
+@media (max-width: 1100px) { .pl-layout { grid-template-columns: minmax(0, 1fr); } }
+.pl-col { display: grid; gap: 14px; min-width: 0; }
+.pl-ideas { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.pl-idea { appearance: none; border: 1.5px solid var(--line); background: var(--card); color: var(--fg); border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px; align-content: start; cursor: pointer; text-align: left; }
+.pl-idea:hover { border-color: var(--line-2); background: var(--card-2); }
+.pl-idea[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.pl-idea b { font-size: 13px; font-weight: 600; } .pl-idea span { font-size: 12px; color: var(--muted); }
+.pl-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 560px) { .pl-two { grid-template-columns: minmax(0, 1fr); } }
+.pl-two select.field-in { width: 100%; }
+textarea.pl-text { min-height: 420px; font-size: 13px; line-height: 1.6; background: var(--card-2); }
+.pl-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.pl-steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start; }
+.pl-steps .n { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--info); font-size: 12.5px; font-weight: 700; display: grid; place-items: center; }
+.pl-steps b { font-size: 13.5px; font-weight: 600; display: block; line-height: 1.4; padding: 3px 0 2px; } .pl-steps p { font-size: 12.5px; color: var(--muted); margin: 0; } .pl-steps .actions { margin-top: 8px; }
 .kit-files { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
 .kf { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: var(--shadow); }
 .kf > div { flex: 1; display: grid; } .kf b { font-size: 13.5px; } .kf .btn { flex: none; }
@@ -448,6 +466,7 @@ textarea.field-in { resize: vertical; min-height: 90px; }
 @media (max-width: 640px) { .rm-kv { grid-template-columns: 1fr; gap: 2px; } .rm-kv dd { margin-bottom: 8px; } }
 .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
 .tpl .art { background: #fff; border: 1px solid #E3E8F0; border-radius: 8px; display: grid; place-items: center; height: 200px; padding: 10px; overflow: hidden; }
+.tpl .art svg.tw { width: 100%; } .tpl .art svg.tt { height: 178px; }
 .tpl .art svg { max-height: 180px; max-width: 100%; width: auto; height: auto; box-shadow: 0 0 0 1px #E3E8F0; }
 .rules { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 13px; }
 .rules li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; }
@@ -601,6 +620,7 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
   // ---------- brand content ----------
 /*@BRAND_RULES@*/
 /*@BRAND_CHECK@*/
+/*@BRAND_PROMPTS@*/
   const PALETTE = BRAND.primary.map(([n, hex]) => [n, hex, "Primary"]);
   const swatch = (n, hex, use) => h("button", { class: "sw", onclick: () => copyText(hex), title: "Copy " + hex }, h("span", { class: "c", style: "background:" + hex }), h("span", { class: "nm", text: n }), h("span", { class: "hx", text: hex }), use ? h("span", { class: "use", text: use }) : null);
   const PRODUCT_COLOURS = BRAND.products.map((p) => [p.name, BRAND.productColours(p)]);
@@ -690,12 +710,13 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
     uid: null, me: null, isAdmin: false,
     briefs: [], mine: {}, myReviews: {}, allSubs: {}, allReviews: {}, myThreads: {}, allThreads: {}, showcase: [], tplLinks: {}, drafts: {}, scFilter: "all",
     view: "overview", filter: { status: "open", brief: "all", q: "" }, reqMode: "board", calMonth: null, kitSec: "logo",
+    pl: { format: "square", use: "", get: "design", f: {} },
     qc: { format: "square", checks: {}, copy: "", ai: null, aiBusy: false, link: "", fileReport: null, fileBusy: false, fileErr: "" },
     autoQc: null, aiRunning: {}, aiErr: {}, aiStage: {},
     profiles: {},
   };
   const SHOW_SHOWCASE = false;                          // the Showcase is hidden for now; set to true to bring it back
-  const VIEWS = ["overview", "requests", "queue", "reports", "team", "work", "showcase", "qc", "kit"];
+  const VIEWS = ["overview", "requests", "queue", "reports", "team", "work", "showcase", "qc", "kit", "prompts"];
   const h0 = (location.hash || "").slice(1);
   if (VIEWS.includes(h0)) S.view = h0;
   const gsHistory = () => typeof google === "object" && google && google.script && google.script.history ? google.script : null;
@@ -734,6 +755,7 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
     showcase: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
     chat: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z",
     kit: "M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.5-.3-.9-.6-1.2-.3-.4-.5-.7-.5-1.2 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4-4-7.5-9-7.5zM7.5 12.5h.01M9.5 8h.01M14.5 8h.01M17 11.5h.01",
+    prompts: "M4 5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-7l-5 4v-4H5a1 1 0 0 1-1-1zM8 8.5h8M8 11.5h5",
     upload: "M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3",
     sun: "M12 4V2M12 22v-2M4.9 4.9 3.5 3.5M20.5 20.5l-1.4-1.4M4 12H2M22 12h-2M4.9 19.1l-1.4 1.4M20.5 3.5l-1.4 1.4M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
     moon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
@@ -794,7 +816,7 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
   }
   const fileBadge = (name) => { const ext = (String(name || "").match(/\.([a-z0-9]{1,5})$/i) || [, "FILE"])[1].toUpperCase(); return ext; };
   const fmtSize = (b) => b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
-  const AUTO_APPROVE_NOTE = "Anything the check measures as off-brand comes back to you straight away with the fix; files that pass go to the brand team, who check the logo and imagery by eye.";
+  const AUTO_APPROVE_NOTE = "If something needs fixing, you\'ll see it straight away. If not, your file goes to the brand team for a final look.";
   const CHANNELS = ["LinkedIn", "Instagram", "Facebook", "X (Twitter)", "YouTube", "WhatsApp", "Website / blog", "Client or partner presentation", "Event, print or OOH", "Email / newsletter", "Internal only"];
   /** Working days (Mon–Fri) elapsed between two moments, as a fraction. */
   function workDays(fromIso, toMs = Date.now()) {
@@ -832,7 +854,7 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
     if (u.protocol !== "https:" || !/(^|\.)(docs|drive)\.google\.com$/.test(u.hostname)) return "Use a Google Slides, Docs or Drive link (docs.google.com or drive.google.com).";
     return "";
   }
-  const tplSvg = (key) => { const w = h("span", { style: "display:contents" }); if (TEMPLATES[key]) w.innerHTML = TEMPLATES[key]; return w; };
+  const tplSvg = (key) => { const w = h("span", { style: "display:contents" }); if (TEMPLATES[key]) { w.innerHTML = TEMPLATES[key]; const s2 = w.querySelector("svg"), v = s2.viewBox.baseVal; s2.classList.add(v.width > v.height ? "tw" : "tt"); } return w; };
 
   // ---------- Brand QC engine ----------
   const checkCopy = (text, format) => BRAND.checkCopy(text, { format });
@@ -933,7 +955,7 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
     renderNav(); renderSide(); renderTop();
     if (!S.ready) return;
     const v = $("#view"); const y = window.scrollY;
-    const views = { overview: S.isAdmin ? viewAdminOverview : viewMyOverview, requests: viewRequests, queue: S.isAdmin ? viewQueue : viewMyOverview, reports: S.isAdmin ? viewReports : viewMyOverview, team: S.isAdmin && S.team ? viewTeam : viewMyOverview, work: viewWork, showcase: viewShowcase, qc: viewQC, kit: viewKit };
+    const views = { overview: S.isAdmin ? viewAdminOverview : viewMyOverview, requests: viewRequests, queue: S.isAdmin ? viewQueue : viewMyOverview, reports: S.isAdmin ? viewReports : viewMyOverview, team: S.isAdmin && S.team ? viewTeam : viewMyOverview, work: viewWork, showcase: viewShowcase, qc: viewQC, kit: viewKit, prompts: viewPrompts };
     v.replaceChildren(...[].concat(S.noDb ? viewNoDb() : views[S.view]()).filter(Boolean));
     window.scrollTo(0, y);
     if (afterRender) afterRender();
@@ -949,6 +971,7 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
       ["overview", "Overview"],
       ["qc", "Brand QC"],
       ["kit", "Brand kit"],
+      ["prompts", "Prompt library"],
       ["requests", S.isAdmin ? "Requests" : "My tasks", (S.isAdmin ? S.briefs.filter((b) => !b.closed) : myBriefs().filter((b) => !b.closed && myTaskStage(b) !== "approved")).length, true],
       ["work", "My submissions", myRows().length, true],
       S.isAdmin ? ["queue", "Review queue", open] : null,
@@ -970,7 +993,7 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
         S.realAdmin ? h("button", { class: "linkbtn", onclick: switchRole }, S.isAdmin ? "Employee view" : "Brand team view") : null,
         S.appUrl ? h("button", { class: "linkbtn", onclick: signOut }, "Sign out") : null))] : []));
   }
-  const TITLES = { overview: "Overview", requests: "Requests & tasks", queue: "Review queue", reports: "Compliance reports", team: "Team & access", work: "My submissions", showcase: "Showcase", qc: "Brand QC", kit: "Brand kit" };
+  const TITLES = { overview: "Overview", requests: "Requests & tasks", queue: "Review queue", reports: "Compliance reports", team: "Team & access", work: "My submissions", showcase: "Showcase", qc: "Brand QC", kit: "Brand kit", prompts: "Prompt library" };
   // ----- Notifications: worked out from the data already loaded; what's been read is remembered per person in this browser -----
   const notifKey = () => "ba.notif." + (S.uid || "");
   // First visit: only the last three days count as unread, so nobody opens the app to a wall of old alerts.
@@ -1451,15 +1474,29 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
   const PLAIN = {
     L1: "Use the official logo file", L2: "Logo only in black or white", L3: "Logo not stretched or tilted", L4: "Logo parts not moved or resized",
     L5: "Clear space around the logo", L6: "Right logo version for this page", L7: "Product logos used as supplied",
-    C1: "Only Recykal colours", C2: "Product colours only on that product", C3: "No colour gradients", C4: "Text easy to read on its background",
-    T1: "Poppins font only", T2: "Headings in bold", T3: "No all-caps sentences or text effects",
+    C1: "Only Recykal colours", C2: "Product colours only on that product", C3: "No colours fading into each other", C4: "Text is easy to read",
+    T1: "Poppins font only", T2: "Headings in bold", T3: "No lines in all capitals, no text effects",
     Y1: "Right page size", Y2: "Slides follow the Recykal deck", Y3: "Footer on every page", Y4: "Corner shapes from the template",
-    Y5: "Follows the social media template", Y6: "Text inside the margins", Y7: "Neat alignment", Y8: "Built on the Brand Document Template",
+    Y5: "Follows the social media template", Y6: "Text away from the edges", Y7: "Neat alignment", Y8: "Built on the Brand Document Template",
     I1: "Sharp, undistorted pictures", I2: "Real Recykal pictures", I3: "Matching icons", I4: "Partner logos smaller than Recykal's", I5: "No watermarked or copied images",
     W1: "Company name written “Recykal”", W2: "Funding written “$68M+ raised to date”", W3: "Numbers match the fact sheet", W4: "Product names spelled right",
     W5: "Respectful words", W6: "Indian/British spelling", W7: "Short forms spelled out first", W8: "Claims backed by proof", W9: "No typos or placeholder text",
     W10: "Correct contact details", W11: "Recykal.Market wording",
   };
+  // What went wrong, in everyday words: the heading of each thing to fix.
+  const PROBLEM = {
+    L1: "This isn't our official logo", L2: "The logo is on the wrong background or in the wrong colour", L3: "The logo is stretched or tilted", L4: "Parts of the logo were moved or resized",
+    L5: "Something is too close to the logo", L6: "This is the wrong version of the logo", L7: "A product logo was changed",
+    C1: "Some colours aren't ours", C2: "A product's colour is used for something else", C3: "One colour fades into another", C4: "Some text is hard to read",
+    T1: "Some text isn't in our font, Poppins", T2: "The text size or heading needs a change", T3: "Some text has an effect we don't use",
+    Y1: "The size is wrong", Y2: "The slides don't follow our deck template", Y3: "The footer is missing or wrong", Y4: "The corner shapes are missing",
+    Y5: "It doesn't match our template", Y6: "Some text is too close to the edge", Y7: "Things don't line up", Y8: "It isn't built on our template",
+    I1: "A picture is blurry or stretched", I2: "The pictures don't show our real work", I3: "The icons don't match each other", I4: "Partner logos are too big or uneven", I5: "We may not have the right to use a picture",
+    W1: "Our company name is written wrongly", W2: "The funding figure is wrong", W3: "A number doesn't match our fact sheet", W4: "A product name is written wrongly",
+    W5: "Some words aren't respectful enough", W6: "Some words use American spelling", W7: "A short form needs its full name", W8: "A claim has no proof", W9: "There's a mistake or sample text left in",
+    W10: "The contact details are wrong", W11: "Some words don't suit Recykal.Market",
+  };
+  const problemName = (id) => PROBLEM[id] || plainName(id);
   const EYE_WORD = { L1: "the logo", L2: "the logo", L3: "the logo", L4: "the logo", L5: "the logo", L6: "the logo", L7: "product logos", I1: "pictures", I2: "pictures", I3: "icons", I4: "partner logos", I5: "pictures",
     Y7: "alignment", W9: "spelling", C3: "colours", T1: "fonts", C1: "colours", C4: "readability", Y2: "slide layout", Y4: "slide layout", Y5: "the social media template", Y6: "margins", Y1: "page size", Y8: "the template", T2: "fonts", T3: "fonts", C2: "colours" };
   const FIX_LABEL = { critical: "Must fix", major: "Should fix", minor: "Small fix" };
@@ -1478,7 +1515,7 @@ body{font-family:Poppins,Arial,sans-serif;color:#111;max-width:760px;margin:32px
 <p class="meta">Recykal Brand Astra · Brand QC report</p><h1>${esc(fileName)}</h1>
 <p class="meta">${esc(FORMATS[ai.format] ? FORMATS[ai.format].name + " · " + FORMATS[ai.format].size : "")} · checked ${esc(fmtDateTime(ai.checkedAt))}</p>
 <p><span class="score">${esc(res.score)}</span> / 100 · <b>${esc(verdict)}</b><br>${esc(ai.summary || "")}</p>
-${fails.length ? `<h2>What to fix (${fails.length})</h2>` + fails.map((c) => `<div class="item ${R[c.id].sev}"><div class="tag">${esc(FIX_LABEL[R[c.id].sev])}${c.where ? " · " + esc(c.where) : ""}</div><b>${esc(plainName(c.id))}</b><div>${esc(c.evidence)}</div>${c.fix ? `<div class="how"><b>How to fix:</b> ${esc(c.fix)}</div>` : ""}</div>`).join("") : "<h2>Nothing to fix in what Brand Astra can check</h2>"}
+${fails.length ? `<h2>What to fix (${fails.length})</h2>` + fails.map((c) => `<div class="item ${R[c.id].sev}"><div class="tag">${esc(FIX_LABEL[R[c.id].sev])}${c.where ? " · " + esc(c.where) : ""}</div><b>${esc(problemName(c.id))}</b><div>${esc(c.evidence)}</div>${c.fix ? `<div class="how"><b>How to fix:</b> ${esc(c.fix)}</div>` : ""}</div>`).join("") : "<h2>Nothing to fix</h2>"}
 ${eye.length ? `<h2>The brand team checks by eye (${eye.length})</h2><ul>${eye.map((c) => `<li>${esc(plainName(c.id))}</li>`).join("")}</ul>` : ""}
 ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c) => `<li>${esc(plainName(c.id))}</li>`).join("")}</ul>` : ""}
 <p class="meta">Score: every file starts at 100; Must fix −25, Should fix −10, Small fix −3. 85+ is ready for the brand team.</p></body></html>`;
@@ -1500,7 +1537,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     const eyeWords = [...new Set(eye.map((c) => EYE_WORD[c.id]).filter(Boolean))];
     const listWords = (ws) => ws.length <= 1 ? ws.join("") : ws.slice(0, -1).join(", ") + " and " + ws[ws.length - 1];
     const fixItem = (c) => { const r = R[c.id]; return h("div", { class: "fix-item sev-" + r.sev, title: `Brand rule ${c.id}: ${r.t}${r.ref ? " (" + r.ref + ")" : ""}` },
-      h("div", { class: "fix-top" }, h("span", { class: "chip sev-" + r.sev, text: FIX_LABEL[r.sev] }), h("b", { text: plainName(c.id) }), c.where ? h("span", { class: "fix-where", text: c.where }) : null),
+      h("div", { class: "fix-top" }, h("span", { class: "chip sev-" + r.sev, text: FIX_LABEL[r.sev] }), h("b", { text: problemName(c.id) }), c.where ? h("span", { class: "fix-where", text: c.where }) : null),
       c.evidence ? h("p", { class: "fix-what", text: c.evidence }) : null,
       c.fix ? h("p", { class: "fix-how" }, h("b", { text: "How to fix: " }), c.fix) : null); };
     return h("div", { class: "ai-report" },
@@ -1514,13 +1551,13 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
         h("div", { class: "qc-group" }, passed.map((c) => h("div", { class: "qc-ok" }, h("i", { text: "✓" }), h("span", { text: plainName(c.id) }))))) : null,
       h("details", { class: "qc-pass" }, h("summary", { text: "Details from your file" }),
         h("div", { class: "ai-facts", style: "margin-top:8px" },
-          f.size ? chip(checks.some((c) => c.id === "Y1" && c.status === "fail") ? "fail" : "pass", f.size) : f.ratio ? chip(checks.some((c) => c.id === "Y1" && c.status === "fail") ? "fail" : "pass", `Page shape ${f.ratio}`) : null,
+          f.size ? chip(checks.some((c) => c.id === "Y1" && c.status === "fail") ? "fail" : "pass", f.size) : f.ratio ? chip(checks.some((c) => c.id === "Y1" && c.status === "fail") ? "fail" : "pass", `${Math.abs(f.ratio - 1) < 0.04 ? "Square" : f.ratio > 1 ? "Wide" : "Upright"} pages`) : null,
           (f.fonts || []).map((x) => chip(x.ok ? "pass" : "fail", `${x.name} · ${x.count} letters`)),
-          (f.offPalette || []).map((o) => h("span", { class: "chip fail", title: o.kind === "product" ? `${o.hex} is a ${o.product} colour, on ${o.where}` : `${o.hex} on ${o.where}; use ${o.nearest || "a primary palette colour"}` }, h("i", { class: "sw-dot", style: "background:" + o.hex }), o.kind === "product" ? `${o.hex} · ${o.product} only` : o.nearest ? [`${o.hex} → `, h("i", { class: "sw-dot", style: "background:" + o.nearest }), o.nearest] : `${o.hex} · not a Recykal colour`)),
-          (f.contrast || []).slice(0, 3).map((x) => chip("fail", `Hard to read · ${x.where}`, `“${x.text}” has ${x.ratio}:1 contrast; it needs ${x.need}:1`)),
+          (f.offPalette || []).map((o) => h("span", { class: "chip fail", title: o.kind === "product" ? `${o.hex} is a ${o.product} colour, on ${o.where}` : `${o.hex} on ${o.where}; use ${o.nearest || "a Recykal colour"}` }, h("i", { class: "sw-dot", style: "background:" + o.hex }), o.kind === "product" ? `${o.hex} · ${o.product} only` : o.nearest ? [`${o.hex} → `, h("i", { class: "sw-dot", style: "background:" + o.nearest }), o.nearest] : `${o.hex} · not a Recykal colour`)),
+          (f.contrast || []).slice(0, 3).map((x) => chip("fail", `Hard to read · ${x.where}`, `“${x.text}” is too close in colour to its background`)),
           f.images && f.images.count ? chip(f.images.low || f.images.stretched ? "fail" : "pass", `${f.images.count} picture${f.images.count === 1 ? "" : "s"}${f.images.low ? ` · ${f.images.low} blurry` : ""}${f.images.stretched ? ` · ${f.images.stretched} stretched` : ""}`) : null),
         (f.notes || []).length ? h("div", { class: "small", style: "margin-top:6px", text: f.notes.join(" ") }) : null,
-        h("div", { class: "small", style: "margin-top:6px", text: `Checked ${ai.checkedAt ? fmtDateTime(ai.checkedAt) : ""}${auto ? " · measured from the file itself" : " · earlier AI review"}${ai.simulated ? " · sample data" : ""}` })),
+        h("div", { class: "small", style: "margin-top:6px", text: `Checked ${ai.checkedAt ? fmtDateTime(ai.checkedAt) : ""}${auto ? "" : " · earlier AI review"}${ai.simulated ? " · sample data" : ""}` })),
       blind && (f.notes || []).length ? h("div", { class: "notice", text: f.notes[0] }) : null);
   }
   function aiReportLegacy(ai, score, opts) {
@@ -1601,7 +1638,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
       h("input", { type: "checkbox", id: `${idp}-${fmtKey}-${i}`, checked: checks[i] || null, onchange: (e) => onToggle(i, e.target.checked) }), h("span", { text: t }))));
   }
   function issueList(issues) {
-    if (!issues.length) return h("div", { class: "issue tip" }, h("span", { class: "ic", style: "color:var(--ok)", text: "✓" }), h("span", { text: "No copy issues found against Recykal's word list." }));
+    if (!issues.length) return h("div", { class: "issue tip" }, h("span", { class: "ic", style: "color:var(--ok)", text: "✓" }), h("span", { text: "No problems found in this text." }));
     const order = { error: 0, warn: 1, tip: 2 };
     return h("div", { class: "issues" }, issues.slice().sort((a, b) => order[a.sev] - order[b.sev]).map((i) => h("div", { class: "issue " + i.sev },
       h("span", { class: "ic", text: i.sev === "error" ? "✕" : i.sev === "warn" ? "!" : "i" }), h("span", null, i.quote ? [h("q", { text: i.quote }), " "] : null, i.msg))));
@@ -1860,11 +1897,12 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
       templates: () => [h("div", { class: "tpl-grid" }, Object.entries(FORMATS).filter(([, f]) => f.tpl).map(([k, f]) => h("div", { class: "card tpl" },
         h("div", { class: "art" }, tplSvg(f.tpl)), h("div", null, h("b", { text: f.name }), h("div", { class: "small", text: f.size })),
         h("div", { class: "actions" }, ...tplLinkBtn(k), h("button", { class: "btn btn-ghost btn-sm", onclick: () => { S.qc.format = k; S.qc.checks = {}; go("qc"); } }, "QC this format"),
+          h("button", { class: "btn btn-ghost btn-sm", onclick: () => openPrompts(k) }, "Get a prompt"),
           S.downloads ? h("button", { class: "btn btn-ghost btn-sm", onclick: () => downloadTpl(f.tpl) }, "Download SVG") : null))),
         h("div", { class: "card tpl" }, h("div", { class: "art" }, docThumb()), h("div", null, h("b", { text: FORMATS.document.name }), h("div", { class: "small", text: FORMATS.document.size })),
-          h("div", { class: "actions" }, ...tplLinkBtn("document"), h("button", { class: "btn btn-ghost btn-sm", onclick: () => { S.qc.format = "document"; S.qc.formatChosen = true; S.qc.checks = {}; go("qc"); } }, "QC this format"))),
+          h("div", { class: "actions" }, ...tplLinkBtn("document"), h("button", { class: "btn btn-ghost btn-sm", onclick: () => { S.qc.format = "document"; S.qc.formatChosen = true; S.qc.checks = {}; go("qc"); } }, "QC this format"), h("button", { class: "btn btn-ghost btn-sm", onclick: () => openPrompts("document") }, "Get a prompt"))),
         h("div", { class: "card tpl" }, h("div", { class: "art", style: "padding:6px" }, htmlThumb(130)), h("div", null, h("b", { text: FORMATS.html.name }), h("div", { class: "small", text: FORMATS.html.size })),
-          h("div", { class: "actions" }, h("button", { class: "btn btn-primary btn-sm", onclick: downloadHtmlTemplate }, "Download HTML template"), h("button", { class: "btn btn-ghost btn-sm", onclick: () => { S.qc.format = "html"; S.qc.formatChosen = true; S.qc.checks = {}; go("qc"); } }, "QC this format"))))],
+          h("div", { class: "actions" }, h("button", { class: "btn btn-primary btn-sm", onclick: downloadHtmlTemplate }, "Download HTML template"), h("button", { class: "btn btn-ghost btn-sm", onclick: () => { S.qc.format = "html"; S.qc.formatChosen = true; S.qc.checks = {}; go("qc"); } }, "QC this format"), h("button", { class: "btn btn-ghost btn-sm", onclick: () => openPrompts("html") }, "Get a prompt"))))],
       voice: () => [h("div", { class: "card" }, h("div", { class: "quote" }, "On a mission to drive ", h("b", { text: "behavioural change" }), " for 1 billion people towards responsible waste management."),
         h("div", { class: "small", text: "Recykal mission · tagline: Sustainable Circularity" })),
         h("div", { class: "grid-2" }, [["Purposeful", "Lead with the mission and the change it creates.", "“Technology that makes behavioural change easy.”"],
@@ -1894,6 +1932,76 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
       ...body[S.kitSec]()];
   }
 
+  // ----- Prompt library: prompts for AI tools, put together from the brand rules (src/prompts.js) -----
+  const PL_TPL_PNG = { square: ["Recykal_Social_1080x1080.png", 1080], portrait: ["Recykal_Portrait_1080x1350.png", 1080], story: ["Recykal_Story_1080x1920.png", 1080], landscape: ["Recykal_Banner_1920x1080.png", 1920] };
+  const PL_PNG = {};                                    // the template as PNG, made ahead of the click (Safari blocks downloads that start late)
+  function plTemplateBtn(fm) {
+    if (fm === "slide" || fm === "document") return h("a", { class: "btn btn-primary btn-sm", href: BRAND_FILES[fm === "slide" ? 2 : 1][1], target: "_blank", rel: "noopener" }, fm === "slide" ? "Open the deck template ↗" : "Open the document template ↗");
+    if (fm === "html") return h("button", { class: "btn btn-primary btn-sm", onclick: downloadHtmlTemplate }, "Download the HTML template");
+    const [name, w] = PL_TPL_PNG[fm];
+    if (S.downloads && S.downloads !== blobDownloads) return h("button", { class: "btn btn-primary btn-sm", onclick: async () => { try { await S.downloads.save({ filename: name, data: await svgToPng(TEMPLATES[fm], w) }); } catch (e) { if (e.code !== "declined") toast("Couldn't download: " + (e.message || e.code)); } } }, "Download the template");
+    const a = h("a", { class: "btn btn-primary btn-sm", download: name, onclick: (e) => { if (!a.href) { e.preventDefault(); toast("The template is still loading. Try again in a second."); } } }, "Download the template");
+    a.setAttribute("role", "button"); a.tabIndex = 0;
+    (PL_PNG[fm] = PL_PNG[fm] || svgToPng(TEMPLATES[fm], w).then((b) => URL.createObjectURL(b))).then((u) => { a.href = u; }, () => { delete PL_PNG[fm]; a.href = svgUri(TEMPLATES[fm]); a.download = name.replace(/png$/, "svg"); });
+    return a;
+  }
+  function openPrompts(fm) { if (BRAND_PROMPTS.USES[fm]) { S.pl.format = fm; S.pl.use = ""; } go("prompts"); }
+  function viewPrompts() {
+    const p = S.pl, fm = p.format, uses = BRAND_PROMPTS.USES[fm], use = uses.find((u) => u.id === p.use) || uses[0]; p.use = use.id;
+    const social = !!PL_TPL_PNG[fm], name = FORMATS[fm].name;
+    const GETS = [["design", social ? "The full design" : fm === "slide" ? "The slides" : fm === "document" ? "The document" : "The page"], ["picture", "Only a picture"], ["words", "Only the words"]];
+    const text = h("textarea", { class: "field-in pl-text", id: "pl-text", readonly: true, spellcheck: "false", "aria-label": "Your prompt" });
+    const refresh = () => { text.value = BRAND_PROMPTS.build({ format: fm, use: use.id, get: p.get, fields: p.f }); };
+    refresh();
+    const copy = async () => {
+      let ok = false; try { await navigator.clipboard.writeText(text.value); ok = true; } catch (e) { text.focus(); text.select(); try { ok = document.execCommand("copy"); } catch (x) {} }
+      toast(ok ? "Prompt copied. Paste it in your AI tool." : "Couldn't copy by itself. The prompt is selected: press Ctrl or Cmd + C.");
+    };
+    const copyBtn = (cls) => h("button", { class: "btn btn-sm " + cls, onclick: copy }, "Copy the prompt");
+    const field = (key, label, hint, big) => { const el = h(big ? "textarea" : "input", { class: "field-in", id: "pl-" + key, placeholder: hint, maxlength: big ? "3000" : "300", style: big ? "min-height:84px" : null }); if (!big) el.type = "text"; el.value = p.f[key] || "";
+      el.addEventListener("input", () => { p.f[key] = el.value; refresh(); }); return h("div", { class: "field" }, h("label", { for: "pl-" + key, text: label }), el); };
+    const select = (key, label, opts) => { const el = h("select", { class: "field-in", id: "pl-" + key, onchange: (e) => { p.f[key] = e.target.value; refresh(); } }, opts.map(([v, l]) => h("option", { value: v, selected: (p.f[key] || "") === v || null, text: l }))); return h("div", { class: "field" }, h("label", { for: "pl-" + key, text: label }), el); };
+    const countOpts = !use.n || use.n === 1 ? null : [["", `About ${use.n}`]].concat((fm === "slide" ? [5, 8, 10, 12, 15, 20] : [2, 3, 5, 8, 12, 20]).filter((n) => n !== use.n).map((n) => [String(n), String(n)]));
+    const canQc = p.get === "design" || (p.get === "picture" && social);
+    const step = (t, d, ...acts) => ({ t, d, acts });
+    const steps = [
+      p.get === "words" ? null : step(p.get === "design" ? "Get our template" : "Get our template for later", social ? (p.get === "design" ? "The logo" + (fm === "square" || fm === "portrait" ? ", website and black strip are" : " is") + " already in the right place." : "You'll put the finished picture on it.")
+        : fm === "html" ? "It already has our logo, fonts and footer." : `Open it, then choose File → Download → ${fm === "slide" ? "Microsoft PowerPoint (.pptx)" : "Microsoft Word (.docx)"}.`, plTemplateBtn(fm)),
+      step("Copy the prompt", "Anything you left empty, the AI tool will ask you.", copyBtn("btn-primary")),
+      p.get === "design" ? step("Paste it in your AI tool and attach the template", (use.fix ? "Attach your own file too. " : "") + (social ? "ChatGPT, Gemini and Claude all let you attach files." : "Use one that can make files, such as ChatGPT, Gemini or Claude."))
+        : p.get === "picture" ? step("Paste it in your AI picture tool", "If you have a real Recykal photo, use that instead.") : step("Paste it in your AI tool", "Read what it writes, and check every name, date and number yourself."),
+      p.get === "picture" ? step(fm === "html" || fm === "document" || fm === "slide" ? "Add the picture to your file" : "Put the picture on our template", "Add the words in Poppins. Keep the picture away from the logo, and don't stretch it.") : null,
+      canQc ? step("Check it in Brand QC", "It tells you what to fix before you share it.", h("button", { class: "btn btn-ghost btn-sm", onclick: () => { S.qc.format = fm; S.qc.formatChosen = true; S.qc.checks = {}; S.qc.fileReport = null; go("qc"); } }, "Open Brand QC")) : null,
+    ].filter(Boolean);
+    const tip = p.get === "design" && social ? ["AI tools sometimes change the logo, the spelling or the size. If that happens, don't use that version. Choose “Only a picture” instead, and put the picture on our template yourself."]
+      : p.get === "picture" ? ["Never present an AI picture as a real Recykal site, person, client or machine."] : ["Read the result yourself before you share it. AI tools can get facts wrong."];
+    tip.push("Don't paste private or client information into a public AI tool.");
+    return [
+      h("div", { class: "page-head" }, h("div", null, h("h2", null, h("span", { text: "Prompt " }), h("b", { text: "library" })),
+        h("p", { text: "Ready-made prompts that already know our brand rules. Pick what you're making, copy the prompt and paste it in your AI tool." }))),
+      h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", { text: "1. What are you making?" })),
+        h("div", { class: "formats", role: "group", "aria-label": "What are you making?" }, BRAND_PROMPTS.FORMATS.map((k) => h("button", { type: "button", class: "fmt", "aria-pressed": String(fm === k), onclick: () => { p.format = k; p.use = ""; delete p.f.length; render(); } },
+          h("div", { class: "art" }, FORMATS[k].tpl ? tplSvg(FORMATS[k].tpl) : k === "document" ? docThumb() : htmlThumb(64)), h("b", { text: FORMATS[k].name }), h("span", { text: FORMATS[k].size }))))),
+      h("div", { class: "pl-layout" },
+        h("div", { class: "pl-col" },
+          h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", { text: "2. Pick an idea" }), h("span", { class: "sub", text: `${uses.length} for ${name.toLowerCase()}` })),
+            h("div", { class: "pl-ideas", role: "group", "aria-label": "Idea" }, uses.map((u) => h("button", { type: "button", class: "pl-idea", "aria-pressed": String(u.id === use.id), onclick: () => { p.use = u.id; delete p.f.length; render(); } }, h("b", { text: u.name }), h("span", { text: u.desc }))))),
+          h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", { text: "3. Fill in what you know" }), h("span", { class: "sub", text: "Optional" })),
+            field("topic", "What is it about?", "One line is enough"),
+            p.get === "picture" ? null : field("details", "Details", use.ask, true),
+            p.get === "picture" ? null : h("div", { class: "pl-two" }, field("audience", "Who is it for?", "For example: brand managers"), field("cta", "What should they do next?", "For example: write to us")),
+            h("div", { class: "pl-two" }, select("product", "Is it about one product?", [["", "No, Recykal in general"]].concat(BRAND.products.map((x) => [x.name, x.name]))),
+              countOpts && p.get !== "picture" ? select("length", fm === "slide" ? "How many slides?" : "How many pages?", countOpts) : null))),
+        h("div", { class: "pl-col" },
+          h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", { text: "4. Your prompt" }), copyBtn("btn-primary")),
+            h("div", { class: "seg", role: "group", "aria-label": "What do you want from the AI tool?", style: "flex-wrap:wrap;justify-self:start" }, GETS.map(([k, l]) => h("button", { type: "button", "aria-pressed": String(p.get === k), onclick: () => { p.get = k; render(); } }, l))),
+            text),
+          h("div", { class: "card" }, h("h3", { style: "font-size:14.5px;font-weight:600", text: "How to use it" }),
+            h("ol", { class: "pl-steps" }, steps.map((x, i) => h("li", null, h("span", { class: "n", "aria-hidden": "true", text: i + 1 }), h("div", null, h("b", { text: x.t }), h("p", { text: x.d }), x.acts.length ? h("div", { class: "actions" }, ...x.acts) : null)))),
+            h("div", { class: "notice" }, tip.map((t) => h("div", { text: t })))))),
+    ];
+  }
+
   // ----- Team & access (brand team): who is on the brand team, and who has signed in -----
   async function setMarketing(email, on, btn) {
     if (btn) btn.disabled = true;
@@ -1921,7 +2029,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
         h("div", { class: "hint", text: "Owners are set in Code.gs and can't be removed here. Anyone you add gets an email with the link." })),
       h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", { text: `Employees who have signed in (${employees.length})` }), h("span", { class: "sub", text: "Most recent first" })),
         search,
-        shown.length ? h("div", null, shown.slice(0, 200).map((email) => person(email, (() => { const b = h("button", { class: "btn btn-ghost btn-sm" }, "Make marketing"); b.addEventListener("click", () => setMarketing(email, true, b)); return b; })())))
+        shown.length ? h("div", null, shown.slice(0, 200).map((email) => person(email, (() => { const b = h("button", { class: "btn btn-ghost btn-sm" }, "Add to brand team"); b.addEventListener("click", () => setMarketing(email, true, b)); return b; })())))
           : h("div", { class: "small", text: employees.length ? "No one matches." : "No employees have signed in yet. Share the app link to get started." })),
     ];
   }
@@ -2490,32 +2598,32 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
   }
   // Sample results for the sample submissions, shaped exactly like the automatic check's report (they have no real file to measure).
   const DEMO_FINDINGS = {
-    C1: ["Off-palette colours: #FF9900 (no Recykal colour is close).", "slide 5", "Replace #FF9900 with a primary palette colour, such as Bright Green #1DC797."],
-    C2: ["#FB4A59 comes from the EPR Platform palette but is used where the subject isn't EPR Platform.", "slide 7", "Use primary palette colours there, or keep product colours on that product's material."],
-    C3: ["1 gradient found: page 1 (#FF8A3D → #F2557A).", "page 1", "Use solid palette colours. The only approved gradient is Rethink+ purple #6E5CFA to coral #DF6347, on Rethink+ material."],
-    C4: ["Hard to read: “Collection partners” #1DC797 on #FFFFFF, 2.0:1 (needs 4.5:1).", "slide 6", "Use black or white text on coloured backgrounds, or a darker palette colour, to reach 4.5:1 (3:1 for large headlines)."],
-    T1: ["Not Poppins: Montserrat (412 characters), out of 1,530 characters.", "slides 2–9", "Select all text and set the font to Poppins (Light to ExtraBold)."],
-    T2: ["slide 3: the headline isn't Bold or SemiBold; slide 4: the headline isn't Bold or SemiBold.", "", "Headlines in Poppins Bold or SemiBold (titles pair a light word with a bold word); body text in Regular or Medium."],
-    T3: ["Found underlined “Book a demo today” (slide 11).", "", "Use Poppins Bold for emphasis instead of capitals, underlines, outlines or shadows."],
-    Y1: ["Page ratio 1.333; a presentation needs 1.778 (1920 × 1080).", "", "Set the page size to 1920 × 1080 and export again."],
-    Y2: ["The cover (slide 1) isn't on black; the last slide isn't the “Thank You!” closing slide.", "", "Rebuild on the master deck: cover on black with the full logo, title top-left and the Recykal mark top-right on inner slides, and the “Thank You!” closing slide with the contact details."],
-    Y3: [`No “Private & Confidential” / “© ${BRAND.year}, All rights reserved” footer on slides 4, 5, 6, 7.`, "slides 4, 5, 6, 7", "Rebuild these slides on the master deck layouts, or add the footer exactly as in the master deck."],
-    Y4: ["The green diagonal top-left or the purple diagonal bottom-right is missing on slides 8, 9.", "slides 8, 9", "Use the master deck layouts, which carry both accents."],
-    Y5: ["Doesn't follow the template. The black strip floats 54 px above the bottom edge; in the template it touches the bottom edge.", "", "Move the black strip down so it touches the bottom edge of the page. Or start again from the template in the Brand kit."],
-    Y6: ["Text outside the margins: “Join the circular economy” (page 1).", "", "Keep text at least 50 px from the edges."],
-    I1: ["Low resolution: slide 9 (640 px wide, shown at about 1344 px).", "", "Reset the picture's proportions (hold Shift while resizing) and replace low-resolution pictures with larger originals."],
-    W6: ["Found “organization”, “color”.", "", "Use the -ise spelling: “organisation”. Use “colour”."],
-    W8: ["Claims without a number, award or source: “The best recycling partner in India”.", "", "Back each claim with a figure from the fact sheet, an award or a source, or remove it."],
+    C1: ["Orange (#FF9900) isn't a Recykal colour.", "slide 5", "Change the orange (#FF9900) to a Recykal colour, such as Bright Blue (#005DFF) or Bright Green (#1DC797)."],
+    C2: ["Red (#FB4A59) belongs to EPR Platform, but this part isn't about EPR Platform.", "slide 7", "Use a main Recykal colour there, such as Bright Blue (#005DFF) or Bright Green (#1DC797)."],
+    C3: ["One colour fades into another: page 1 (orange to pink). We use plain, single colours.", "page 1", "Fill the shape with one Recykal colour, with no fade."],
+    C4: ["These words are hard to read: “Collection partners” (Bright Green text on white). The text and the background are too close in colour.", "slide 6", "Use black text on light colours and white text on dark colours."],
+    T1: ["Some text is in Montserrat. We use only Poppins.", "slides 2–9", "Select all the text and change the font to Poppins."],
+    T2: ["The heading isn't bold on slide 3 and slide 4.", "", "Make the heading Poppins Bold. Keep the other text Regular or Medium."],
+    T3: ["We found an underline on “Book a demo today” (slide 11).", "", "Remove the effect. To make words stand out, use Poppins Bold."],
+    Y1: ["This is a page that isn't wide enough. A presentation must be 1920 × 1080 px.", "", "Change the page size to 1920 × 1080 px and save the file again."],
+    Y2: ["The cover (slide 1) should have a black background. The last slide should be our “Thank You!” slide.", "", "Copy your content into the Recykal Brand Deck Template. It has the black cover, the title in the right place and the “Thank You!” slide."],
+    Y3: [`The footer is missing on slides 4, 5, 6, 7. Every slide needs “Private & Confidential” on the left and “© ${BRAND.year}, All rights reserved” on the right.`, "slides 4, 5, 6, 7", "Copy the footer from the Recykal Brand Deck Template and paste it on these slides."],
+    Y4: ["Slides 8, 9 should have the green shape in the top-left corner and the purple shape in the bottom-right corner.", "slides 8, 9", "Use a slide from the Recykal Brand Deck Template. It already has both shapes."],
+    Y5: ["The black strip is 54 px above the bottom edge. It should touch the edge.", "", "Move the black strip down until it touches the bottom edge. Or start again from our template (Brand kit → Templates)."],
+    Y6: ["This text is too close to the edge: “Join the circular economy” (page 1).", "", "Move it in. Keep text at least 50 px from the edges."],
+    I1: ["A picture is blurry on slide 9. It's too small for the space it fills.", "", "Replace the blurry picture with a bigger, clearer one."],
+    W6: ["We found “organization” and “color” in the text.", "", "Write “organisation”, with an s. Write “colour”."],
+    W8: ["There's no proof for: “The best recycling partner in India”.", "", "Add a number, an award or a source that proves it. Or delete the claim."],
   };
   const DEMO_POOL = ["T2", "Y6", "C4", "T2", "Y4", "Y6", "C4", "T3", "W6", "C1", "Y3", "I1", "C2", "Y5", "T1", "C3", "Y2", "W8", "Y1"];
   const DEMO_MEASURED = ["C1", "C2", "C3", "C4", "T1", "T2", "T3", "Y1", "Y2", "Y3", "Y4", "Y5", "Y6", "I1", "W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W10", "W11"];
   function demoAiReport(failIds, seedText, format, copyHits) {
     format = FORMATS[format] ? format : "other";
     const fails = {};
-    failIds.forEach((id) => { const r = BRAND.ruleById[id]; if (!r || !r.f.includes(format)) return; const d = DEMO_FINDINGS[id] || ["Doesn't meet this rule.", "", ""];
+    failIds.forEach((id) => { const r = BRAND.ruleById[id]; if (!r || !r.f.includes(format)) return; const d = DEMO_FINDINGS[id] || ["This needs a change.", "", ""];
       fails[id] = { evidence: d[0], where: d[1], fix: d[2] }; });
     (copyHits || []).filter((x) => x.sev !== "tip" && BRAND.ruleById[x.r] && BRAND.ruleById[x.r].f.includes(format)).forEach((x) => {
-      const f = fails[x.r] || (fails[x.r] = { evidence: "Found", where: "", fix: "" }); f.evidence += (f.evidence === "Found" ? " " : ", ") + (x.quote ? `“${x.quote}”` : x.msg); if (!f.fix.includes(x.msg)) f.fix = (f.fix ? f.fix + " " : "") + x.msg; });
+      const f = fails[x.r] || (fails[x.r] = { evidence: "We found", where: "", fix: "" }); f.evidence += (f.evidence === "We found" ? " " : ", ") + (x.quote ? `“${x.quote}”` : x.msg); if (!f.fix.includes(x.msg)) f.fix = (f.fix ? f.fix + " " : "") + x.msg; });
     const results = {};
     const checks = BRAND.rules.map((r) => {
       let c;
@@ -2529,7 +2637,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     const bad = checks.filter((c) => c.status === "fail").sort((a, b) => SEV_RANK[BRAND.ruleById[a.id].sev] - SEV_RANK[BRAND.ruleById[b.id].sev]);
     const eye = checks.filter((c) => c.by === "reviewer");
     const criteria = {}; BRAND.groups.forEach(([g]) => { criteria[g] = { rating: ev.qc[g], feedback: bad.filter((c) => BRAND.ruleById[c.id].g === g).map((c) => c.evidence).join(" ") || "No measured problem." }; });
-    const summary = bad.length ? `${bad.length === 1 ? "1 thing" : bad.length + " things"} to fix before you submit.` : "Nothing to fix in what Brand Astra can check.";
+    const summary = bad.length ? `${bad.length === 1 ? "1 thing" : bad.length + " things"} to fix before you submit.` : "Nothing to fix.";
     const kind = format === "slide" ? "pptx" : format === "other" ? "pdf" : "image";
     return { report: { v: 3, mode: "auto", format, summary, checks, criteria, fixes: bad.map((c) => (c.where ? c.where + ": " : "") + c.fix), deductions: ev.deductions, needsHuman: ev.needsHuman, eye: eye.map((c) => c.id),
       facts: { kind, pages: format === "slide" ? 14 : 1, ratio: fails.Y1 ? 1.333 : { slide: 1.778, landscape: 1.778, square: 1, portrait: 0.8, story: 0.563 }[format] || null,
@@ -2608,14 +2716,14 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
       say: "Now I'm an employee. I drop in my PowerPoint, PDF or exported post, or paste a Google Slides link, and Brand Astra measures every font, colour, gradient, footer, picture and line of copy against the rulebook. No checklist, no waiting for the brand team.",
       note: "It runs in the browser in seconds, with no AI: the same file always gets the same result." },
     { title: "Specific feedback, not just a score", role: "u_demo_anita", view: "qc", target: () => $(".ai-card .ai-report") || $(".ai-card"), wait: 2600,
-      say: "Every failed rule names what was measured and where, like the exact off-brand fonts and colours, with the fix. Rules a computer can't judge, such as logo artwork and imagery, go to the brand team.",
+      say: "Each problem says what's wrong, where it is and how to fix it, in simple words. The brand team checks the rest by eye, such as pictures.",
       note: "Measured failures come back straight away; files that pass go to the brand team for the eye check." },
     { title: "Submitting takes thirty seconds", role: "u_demo_anita", view: "work", target: () => $("#dlg .ai-note"),
       run: async () => { openSubmit({}); },
       say: "Link, title, where it'll be used and when it's needed. Urgent work is flagged to the top. The check runs the moment they click Submit.",
       note: "Files are shared the normal Google way: anyone at Recykal with the link." },
     { title: "Employees see status, progress and fixes", role: "u_demo_anita", view: "work", target: () => findCard(".sub", "Diwali post – Sales team"),
-      say: "Here's a post the check sent back: an off-palette gradient and a Montserrat headline. The employee sees exactly what to fix, can ask the brand team a question, or request a human review.",
+      say: "Here's a post the check sent back: colours that fade into each other and a Montserrat headline. The employee sees exactly what to fix, can ask the brand team a question, or request a human review.",
       note: "The progress bar shows where each piece is: submitted, in review, feedback, approved." },
     { title: "Approved work gets an approval ID", role: "u_demo_anita", view: "work", target: () => $(".approval"),
       say: "Anything approved gets an ID to quote when it's published or sent to a client, so every external piece is traceable to a brand check.",
