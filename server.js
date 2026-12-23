@@ -11,6 +11,7 @@ const cookieSession = require("cookie-session");
 const { openStore } = require("./lib/store");
 const { loadApp } = require("./lib/gas");
 const { createMailer } = require("./lib/mailer");
+const { makeBackup } = require("./lib/backup");
 
 const PROD = process.env.NODE_ENV === "production";
 const BASE_URL = (process.env.BASE_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, "");
@@ -24,10 +25,11 @@ const MISSING = PROD ? [!process.env.DATABASE_URL && "DATABASE_URL (the Neon con
   !SESSION_SECRET && "SESSION_SECRET (any long random text)"].filter(Boolean) : [];
 
 // The functions of Code.gs the page may call. Everything else in Code.gs is internal.
-const API = new Set(["getState", "write", "saveProfile", "setMarketing", "requestMarketingAccess", "saveAutoCheck", "uploadForQc", "fileForQc", "logDownload", "getDownloads"]);
+const API = new Set(["getState", "write", "saveProfile", "setMarketing", "requestMarketingAccess", "saveAutoCheck", "uploadForQc", "fileForQc", "logDownload", "getDownloads", "systemStatus", "sendTestEmail"]);
 // Uploads: any file up to 25 MB. Only PDFs and pictures are ever shown inline; every other file (HTML included) downloads
 // as an attachment inside a sandbox, so nothing in an upload can run on Brand Astra's own address.
 const UPLOAD_MAX = 25 * 1048576;
+const STORAGE_LIMIT = (Number(process.env.STORAGE_LIMIT_MB) || 1024) * 1048576;   // only for the storage meter; Neon's free plan holds 1 GB
 const INLINE_TYPES = new Set(["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"]);
 const cleanMime = (m) => /^[\w.+-]+\/[\w.+-]+$/.test(String(m || "")) ? String(m).toLowerCase() : "application/octet-stream";
 const PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
@@ -163,6 +165,8 @@ async function main() {
       let result;
       if (fn === "uploadForQc") result = await uploadForQc(email, ...args);
       else if (fn === "fileForQc") result = await fileForQc(req, email, ...args);
+      else if (fn === "systemStatus") result = await systemStatus(email);
+      else if (fn === "sendTestEmail") { brandTeamOnly(email); await mailer.test(email, CONFIG.APP_NAME, BASE_URL); result = { sent: email }; }
       else result = app.call(fn, args, email);
       await store.flush();
       if (fn === "getState") {
@@ -178,6 +182,13 @@ async function main() {
     }
   });
 
+  const brandTeamOnly = (email) => { if (!app.call("isAdmin_", [email], email)) throw new Error("Only the brand team can do this."); };
+  /** For the brand team: how full the storage is, whether email works, and when the last full backup was taken. */
+  async function systemStatus(email) {
+    brandTeamOnly(email);
+    return { storage: Object.assign(await store.usage(), { limitBytes: STORAGE_LIMIT }), email: { on: mailer.enabled, from: mailer.from, error: mailer.lastError }, lastBackup: store.state.props.lastBackup || "" };
+  }
+
   /** An upload for the brand check and the brand team: kept in the database, opened by anyone at Recykal with the link. */
   async function uploadForQc(email, name, mime, b64) {
     mime = cleanMime(mime);
@@ -186,7 +197,11 @@ async function main() {
     if (bytes.length > UPLOAD_MAX) throw new Error("This file is over 25 MB. Compress the pictures, or share it as a Google Drive link instead.");
     const id = crypto.randomBytes(12).toString("base64url");
     const stamp = app.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HHmm");
-    await store.saveFile(id, `${stamp} · ${email.split("@")[0]} · ${String(name || "upload").slice(0, 80)}`, mime, email, bytes);
+    try { await store.saveFile(id, `${stamp} · ${email.split("@")[0]} · ${String(name || "upload").slice(0, 80)}`, mime, email, bytes); }
+    catch (e) {
+      console.error("Saving an upload failed:", e.message);
+      throw new Error(e.code === "53100" || /size limit|disk full|no space/i.test(e.message) ? "Brand Astra's storage is full. Please tell the brand team, or share a Google Drive link instead." : "Your file couldn't be saved just now. Try again in a minute.");
+    }
     return BASE_URL + "/files/" + id;
   }
 
@@ -235,8 +250,28 @@ async function main() {
     res.set("Content-Disposition", `attachment; filename="brand-astra-backup-${new Date().toISOString().slice(0, 10)}.json"`).json({ exportedAt: new Date().toISOString(), sheets: store.state.sheets });
   });
 
+  // Everything: records and uploaded files, as one zip. restore.js puts it back.
+  let backingUp = false;
+  server.get("/admin/full-backup", async (req, res) => {
+    const email = signedIn(req);
+    if (!email || !app.call("isAdmin_", [email], email)) return res.status(403).type("text").send("Only the brand team can download the backup.");
+    if (backingUp) return res.status(429).type("text").send("A backup is already being downloaded. Try again when it's done.");
+    backingUp = true;
+    try {
+      await store.ready();
+      res.set({ "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="brand-astra-full-backup-${app.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")}.zip"`, "Cache-Control": "no-store" });
+      const r = await makeBackup(store, res);
+      res.end();
+      console.log(`Full backup by ${email}: ${r.files} files, ${Math.round(r.bytes / 1048576)} MB`);
+      store.state.props.lastBackup = new Date().toISOString(); store.markDirty("props"); await store.flush();
+    } catch (e) {
+      console.warn("Backup failed:", e.message);
+      if (!res.headersSent) { res.removeHeader("Content-Disposition"); res.status(500).type("text").send("The backup didn't work: " + e.message); } else res.destroy();   // a broken download shows as failed, never as a finished file
+    } finally { backingUp = false; }
+  });
+
   // ---------- the morning digest and deadline reminders ----------
-  // Free Render services sleep when idle, so instead of a timer this runs on the first request after the digest hour each day.
+  // Runs once a day after the digest hour: by a timer while the server is awake, or on the first request if it was asleep.
   function daily() {
     try {
       const now = new Date(), today = app.formatDate(now, "Asia/Kolkata", "yyyy-MM-dd"), hour = Number(app.formatDate(now, "Asia/Kolkata", "HH"));
@@ -246,6 +281,8 @@ async function main() {
       store.flush().catch((e) => console.warn("Saving after the digest failed:", e.message));
     } catch (e) { console.warn("Daily digest failed:", e.message); }
   }
+
+  setInterval(() => store.ready().then(daily, () => {}), 10 * 60000).unref();
 
   const port = Number(process.env.PORT || 3000);
   server.listen(port, () => console.log(`Brand Astra on ${BASE_URL} (port ${port}) · data: ${process.env.DATABASE_URL ? "Postgres" : "data/local.json"} · email: ${mailer.enabled ? "on" : "off"}${DEV_LOGIN ? " · local test sign-in" : ""}`));

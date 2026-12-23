@@ -81,6 +81,12 @@ a { color: var(--accent); }
 .lg-access[hidden] { display: none; }
 .lg-access .btn { justify-self: start; }
 .team-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.sys-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--line); }
+.sys-row .who { display: grid; gap: 4px; flex: 1 1 220px; min-width: 0; }
+.sys-row .who span { font-size: 12.5px; color: var(--muted); }
+.sys-bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; max-width: 420px; }
+.sys-bar i { display: block; height: 100%; border-radius: 99px; background: var(--ok); }
+.sys-bar.full i { background: var(--bad); }
 .team-row:first-child { border-top: 0; }
 .team-row img { width: 34px; height: 34px; border-radius: 50%; }
 .team-row .who { min-width: 0; display: grid; }
@@ -3209,6 +3215,7 @@ const BRAND_PROMPTS = (() => {
       h("div", { class: "page-head" }, h("div", null, h("h2", null, h("span", { text: greeting() + ", " }), h("b", { text: first || "there" })),
         h("p", { text: `${open.length} submission${open.length === 1 ? "" : "s"} waiting for a brand check. Every deck and post that carries the Recykal name passes through here before it goes out.` })),
         h("div", { class: "actions" }, h("button", { class: "btn btn-ghost", onclick: () => openBrief() }, "New request"), h("button", { class: "btn btn-dark", onclick: () => go("queue") }, "Open review queue"))),
+      storageNotice(),
       h("div", { class: "grid-4" },
         kpi("Awaiting review", h("span", { class: "tnum", text: open.length }), open.length ? [h("b", { class: overSla ? "down" : "up", text: `${overSla} over SLA` }), oldest ? ` · oldest ${ago(oldest).replace(" ago", "")}` : ""] : "Queue is clear", "clock", overSla ? "bad" : "info"),
         kpi("Avg QC score · 30 days", a30 == null ? "—" : [a30, h("small", { text: " /100" })], a30 != null && aPrev != null ? [h("b", { class: a30 >= aPrev ? "up" : "down", text: (a30 >= aPrev ? "▲ " : "▼ ") + Math.abs(a30 - aPrev) }), " vs previous 30 days"] : "Scores from reviewer scorecards", "star", "ok"),
@@ -3434,7 +3441,7 @@ const BRAND_PROMPTS = (() => {
     return [
       h("div", { class: "page-head" }, h("div", null, h("h2", null, h("span", { text: "Review " }), h("b", { text: "queue" })),
         h("p", { text: `Urgent work rises to the top. Claim a submission with Start review, score it on the six-point QC scorecard, and decide within ${SLA_DAYS} working days.` })),
-        h("div", { class: "actions" }, S.sheetUrl ? h("a", { class: "btn btn-ghost", href: S.sheetUrl, target: "_blank", rel: "noopener" }, /\/admin\/backup$/.test(S.sheetUrl) ? "Download data backup" : "Open data sheet ↗") : null,
+        h("div", { class: "actions" }, S.sheetUrl ? h("a", { class: "btn btn-ghost", href: S.sheetUrl, target: "_blank", rel: "noopener" }, /\/admin\/backup$/.test(S.sheetUrl) ? "Download records (no files)" : "Open data sheet ↗") : null,
           h("button", { class: "btn btn-ghost", onclick: exportCsv, disabled: !rows.length || null }, "Export CSV"))),
       h("div", { class: "toolbar" }, seg, search, briefSel),
       !rows.length ? h("div", { class: "empty" }, h("strong", { text: "No submissions yet" }), h("span", { text: "Share this page with the organization. Submissions land here for review." })) :
@@ -4254,6 +4261,33 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     try { S.team = await gs("setMarketing", email, on); await S.db.reload(); toast(on ? `${nameOf(email) || email} is on the brand team` : `${nameOf(email) || email} is now an employee`); }
     catch (e) { toast(e.message || "Couldn't change the brand team."); if (btn) btn.disabled = false; }
   }
+  // ----- Storage, email and backup (our own server only) -----
+  const hasSystem = () => !!(window.BA && S.realAdmin);
+  async function loadSystem() { if (!hasSystem()) return; try { S.sys = await gs("systemStatus"); S.sysErr = ""; } catch (e) { S.sysErr = e.message || "Couldn't load this."; } render(); }
+  const sizeText = (b) => b >= 1073741824 ? (b / 1073741824).toFixed(1).replace(/\.0$/, "") + " GB" : b >= 1048576 ? Math.round(b / 1048576) + " MB" : "less than 1 MB";
+  const storageLeft = () => { const t = S.sys && S.sys.storage; return t ? { pct: Math.round(100 * t.totalBytes / t.limitBytes), t } : null; };
+  function storageNotice() {
+    const u = storageLeft(); if (!u || u.pct < 80 || !S.isAdmin) return null;
+    return h("div", { class: "notice", role: "alert" }, h("b", { text: u.pct >= 100 ? "Storage is full. " : `Storage is ${u.pct}% full. ` }), "When it runs out, people can't upload files. Move the database to a bigger plan.");
+  }
+  function systemCard() {
+    if (!hasSystem()) return null;
+    if (!S.sys) { if (!S.sysErr && !S.sysAsked) { S.sysAsked = true; loadSystem(); } return h("div", { class: "card" }, h("h3", { text: "Storage, email and backup" }), h("div", { class: "small", text: S.sysErr || "Loading…" })); }
+    const { pct, t } = storageLeft(), m = S.sys.email, last = S.sys.lastBackup;
+    const row = (title, text, extra, more) => h("div", { class: "sys-row" }, h("div", { class: "who" }, h("b", { text: title }), more || null, h("span", { text })), extra || null);
+    const test = h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: async () => {
+      test.disabled = true; test.textContent = "Sending…";
+      try { const x = await gs("sendTestEmail"); toast("Test email sent to " + x.sent); } catch (e) { toast(e.message); }
+      loadSystem(); } }, "Send me a test email");
+    const old = !last || Date.now() - new Date(last).getTime() > 7 * 86400000;
+    return h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", { text: "Storage, email and backup" })),
+      row("Storage", `${sizeText(t.totalBytes)} of ${sizeText(t.limitBytes)} used · ${t.files} uploaded file${t.files === 1 ? "" : "s"}`, null,
+        h("div", { class: "sys-bar" + (pct >= 80 ? " full" : ""), role: "img", "aria-label": `${pct}% used` }, h("i", { style: `width:${Math.min(100, Math.max(1, pct))}%` }))),
+      row("Email", m.error || (m.on ? `On. Emails go out from ${m.from}.` : "Off. People only see updates in the app's bell."), m.on ? test : null),
+      row("Backup", (last ? `Last full backup: ${fmtDateTime(last)}.` : "No full backup yet.") + (old ? " Download one every week and keep it in a safe place." : ""),
+        h("a", { class: "btn btn-ghost btn-sm", href: "/admin/full-backup", onclick: () => setTimeout(loadSystem, 8000) }, "Download full backup")),
+      h("div", { class: "hint", text: "The full backup holds every record and every uploaded file. Keep it private: it includes everyone's work." }));
+  }
   function viewTeam() {
     const T = S.team; const team = T.owners.concat(T.added.filter((e) => !T.owners.includes(e)));
     const person = (email, extra) => { const p = S.profiles[email] || {}; return h("div", { class: "team-row" }, h("img", { src: p.avatarUrl || avatarOf(email, p.name), alt: "" }),
@@ -4272,11 +4306,12 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
         h("form", { class: "composer", onsubmit: (e) => { e.preventDefault(); const v = addIn.value.trim().toLowerCase(); if (!v) return; setMarketing(v, true, addBtn); } }, addIn, addBtn),
         h("div", null, team.map((email) => person(email, T.owners.includes(email) ? h("span", { class: "chip na", title: "Listed in Code.gs (CONFIG.ADMINS); change it there", text: "Owner" })
           : email === S.uid ? h("span", { class: "chip na", text: "You" }) : (() => { const b = h("button", { class: "btn btn-ghost btn-sm" }, "Remove"); b.addEventListener("click", () => setMarketing(email, false, b)); return b; })()))),
-        h("div", { class: "hint", text: "Owners are set in Code.gs and can't be removed here. Anyone you add gets an email with the link." })),
+        h("div", { class: "hint", text: "Owners are set in Code.gs and can't be removed here. " + (window.BA && S.sys && !S.sys.email.on ? "Email is off, so tell the people you add yourself." : "Anyone you add gets an email with the link.") })),
       h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", { text: `Employees who have signed in (${employees.length})` }), h("span", { class: "sub", text: "Most recent first" })),
         search,
         shown.length ? h("div", null, shown.slice(0, 200).map((email) => person(email, (() => { const b = h("button", { class: "btn btn-ghost btn-sm" }, "Add to brand team"); b.addEventListener("click", () => setMarketing(email, true, b)); return b; })())))
           : h("div", { class: "small", text: employees.length ? "No one matches." : "No employees have signed in yet. Share the app link to get started." })),
+      systemCard(),
     ];
   }
 
@@ -5117,6 +5152,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     };
     if (!S.isAdmin && (S.view === "queue" || S.view === "reports")) S.view = "overview";
     subscribe(); S.ready = true; render();
+    if (hasSystem()) { S.sysAsked = true; loadSystem(); }
     setInterval(() => { if (document.visibilityState === "visible" && !$("#dlg").open) S.db.reload().catch(() => {}); }, 60000);
   }
 

@@ -44,6 +44,8 @@ Open the address again. You'll see **Sign in with Google**.
 
 ## 4. Email (optional)
 
+Render's free plan blocks email, so this needs a paid plan. After saving, open **Team & access** and click **Send me a test email**.
+
 Without email, everything still appears in the app's notification bell. To send decisions, assignments, reminders and the morning digest by email from marketing@recykal.com:
 
 1. Sign in to Google as marketing@recykal.com. Turn on 2-Step Verification if it isn't already on.
@@ -59,7 +61,16 @@ The morning digest is sent with the first visit after 9 am each day, because the
 3. Post your first request under **Requests**, and paste your template links under **Brand kit → Templates**.
 4. Share the address with your team. Each person signs in with Google, confirms their name and team, and picks **Employee**.
 
-**Backups:** brand team members can download every record as JSON from the **Download data backup** button on the overview. Supabase's dashboard also shows the tables under **Table editor**.
+**Backups:** under **Team & access → Storage, email and backup**, click **Download full backup** every week. The .zip holds every record and every uploaded file. Keep it private.
+
+**Putting a backup back:** create a new, empty database, then run this on a computer with this repository, before pointing Render at the new database. It stops if the database has anything in it.
+
+```
+npm ci
+DATABASE_URL="<the new database's connection string>" node restore.js brand-astra-full-backup-YYYY-MM-DD.zip
+```
+
+Then set **DATABASE_URL** in Render to the new database and deploy.
 
 ## Making changes
 
@@ -77,5 +88,6 @@ The morning digest is sent with the first visit after 9 am each day, because the
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in client from step 3 (required) |
 | `SESSION_SECRET` | Created automatically by the blueprint. Changing it signs everyone out |
 | `SMTP_USER`, `SMTP_PASS` | Optional email, step 4 |
+| `STORAGE_LIMIT_MB` | Optional: the size of your database plan, for the storage meter. 1024 (1 GB) if not set |
 | `BASE_URL` | Only for a custom domain, e.g. `https://brand.recykal.com`. Also add its `/auth/callback` in Google |
 | `GOOGLE_DRIVE` | Set to `0` to stop asking for read access to Google Drive. Google links then can't be checked automatically; uploads still can |
