@@ -214,7 +214,7 @@ const BRAND_PROMPTS = (() => {
   function qrRules(what, points) {
     const icons = what === "icons" || what === "both", photo = what !== "icons";
     return ["Every bottle, can, pouch, multi-layered plastic (MLP) packet and drink carton you show has one dummy QR code on it, without fail. Our deposit system needs it.",
-      photo ? "In a photo: a clean white square sticker with a black QR pattern, and a larger square in three of its corners. It lies flat on the pack, faces the camera and is about half as wide as the pack. Nothing covers it. In a crate or a pile, all the packs at the front show theirs." : null,
+      photo ? "In a photo: a small, clean white square sticker with a black QR pattern, and a larger square in three of its corners. The sticker is only a third as wide as the pack, never larger. It lies flat on the pack and faces the camera. Nothing covers it. In a crate or a pile, all the packs at the front show theirs." : null,
       photo && what !== "one" ? "Say this in every request to the picture tool." : null,
       icons ? "On an icon: a small square with three little squares in its corners and a few dots, in the colour of the icon." : null,
       points ? "The icons in circles are too small for a code. Draw a hand, a coin, a shop or a QR code there, not a bottle, can or packet." : null,
@@ -223,7 +223,7 @@ const BRAND_PROMPTS = (() => {
   }
   const QR_TITLE = "Dummy QR code on every pack", QR_CHECK = "Every bottle, can and packet you made shows its dummy QR code clearly.";
   /** The scene in words, with the QR code in it from the start. */
-  const showScene = (use, f, pr) => { const t = stop(sceneOf(use, f, pr)); return t + (qrOn(f, pr) && PACKS.test(t) ? " Each bottle, can or packet has a white sticker with a black dummy QR code, facing the camera." : ""); };
+  const showScene = (use, f, pr) => { const t = stop(sceneOf(use, f, pr)); return t + (qrOn(f, pr) && PACKS.test(t) ? " Each bottle, can or packet has a small white sticker with a black dummy QR code, only a third as wide as the pack, facing the camera." : ""); };
 
   /** The photo rules that fit this scene: a shopkeeper doesn't wear a safety vest, and a meeting table has no bottles on it. No scene: the rules for any photo. */
   function photoLook(scene, qr) {
@@ -373,9 +373,9 @@ const BRAND_PROMPTS = (() => {
         "Points go in one text box with PowerPoint's own bullets.",
         "Icons: the ones on slides 22, 23 and 25 are only samples. Replace each with one from template slides 4 to 16 that shows the same thing as its words. If none does, write a number in the circle.",
         "The short heading above or beside an icon stays on one line. On the steps slides it has up to 11 letters, such as “Name leads” or “Set deposit”, and reads like normal English.", "Keep every text box and icon where the template has it, with short lines level with the middle of their icon.", "Don't say the same thing twice on a slide. The short lines beside the icons add something new, or leave them out.", "Leave a clear gap under the title.", "Be specific: who does what, where, and what they get.",
-        "Text never touches other text, a photo, the purple shape or the edge. If it doesn't fit, use fewer words, not smaller letters.",
+        "Text stays clear of other text, photos, the purple shape, the footer and the edge. If it doesn't fit, use fewer words, not smaller letters.",
         "Copy the footer and the small Recykal logo at the top right from template slide 8 onto every new white slide, in the same place. The footer says “Private & Confidential” and “© " + YEAR + ", All rights reserved”."]),
-      block("Photos on new slides", [own ? `I have attached my own photos. Use them first. ${OWN_PHOTO}` : null, `Make a new realistic photo only for a new slide that has a photo in its layout, showing what that slide says. For example: ${showScene(use, f, pr)}`, "The thing the words are about is easy to see in the photo.", "Crop the photo to the template's slanted shape, and never stretch it. Keep faces, hands and the main thing in the middle, because the corners are cut off."].filter(Boolean).concat(photoLook("", qrOn(f, pr)), photoOut(qrOn(f, pr)))),
+      block("Photos on new slides", [own ? `I have attached my own photos. Use them first. ${OWN_PHOTO}` : null, `Make a new realistic photo only for a new slide that has a photo in its layout, showing what that slide says. For example: ${showScene(use, f, pr)}`, "The thing the words are about is easy to see in the photo.", "Make each photo a full rectangle, with no cut or white corners. Then crop it to the template's slanted shape, and never stretch it. Keep faces, hands and the main thing in the middle, because the corners are cut off."].filter(Boolean).concat(photoLook("", qrOn(f, pr)), photoOut(qrOn(f, pr)))),
       qrOn(f, pr) ? block(QR_TITLE, qrRules("photo").concat("The slides you keep and real photos I attach stay as they are. Don't copy a template icon that shows a pack without a QR code.")) : null,
       block("Text on new slides", ["Font: Poppins only. Keep the letter sizes of the template slide you copied. No text smaller than 11 pt, except the footer.", "Black text on white, white text on black."]),
       block("Colours on new slides", pr ? [leadRule(pr),
@@ -459,13 +459,13 @@ const BRAND_PROMPTS = (() => {
     if (picOf(use, f) === "steps") return [
       `Make one set of simple icons for ${format === "slide" ? "a slide" : F0.what} by Recykal, an Indian technology company that works on waste and recycling.`,
       block("What to show", [about ? `The steps of: ${stop(about)}` : "Three steps: a person buys a drink and pays a small deposit, returns the empty bottle, and gets the deposit back.", clean(f.details) ? `Details: ${clean(f.details)}` : null, STEP_AREA[format] && !STEP_AREA[format].row ? "One icon for each step, one below the other in a single column, with a short plain arrow pointing down between them." : "One icon for each step, side by side in one row, with a thin plain arrow between them.", depositSteps(use, f, pr)].filter(Boolean)),
-      block("How it should look", ["Simple outline icons, all in one style and one line thickness. Make them large: together they fill the picture from edge to edge.", `One colour only: ${colourLabel(tone(pr))}, on plain white #FFFFFF.`, `Shape: ${F0.pic}. At least 2000 px wide.`, "No words. I will add them in Poppins."]),
+      block("How it should look", ["Simple outline icons, all in one style and one line thickness. Make them large: together they fill the picture from edge to edge.", `One colour only: ${colourLabel(tone(pr))}, on plain white #FFFFFF.`, `Shape: ${F0.pic}, as large as your picture tool allows.`, "No words. I will add them in Poppins."]),
       qrOn(f, pr) ? block(QR_TITLE, qrRules("icons")) : null,
       block("Leave these out", ["Shadows, gradients, 3D effects, cartoon people and background shapes.", "Recycling symbols, bins and leaves, unless the steps are about them.", "Any logo."]),
     ];
     if (picOf(use, f) === "own") return [
       "I have attached a real photo. Get it ready for a Recykal design. Keep it a true photo of the same moment.",
-      block("What to do", [`Crop it to this shape: ${F0.pic}. Keep the face or the main subject whole, with some space around it.`, "Make it a little brighter and sharper if it needs it, with natural colours.", "Give it to me at least 2000 px wide, or as large as the original allows."]),
+      block("What to do", [`Crop it to this shape: ${F0.pic}. Keep the face or the main subject whole, with some space around it.`, "Make it a little brighter and sharper if it needs it, with natural colours.", "Give it to me as large as the original. Don't enlarge it."]),
       block("What not to do", [OWN_PHOTO, "Don't add words, logos, frames or effects."]),
     ];
     return [
@@ -473,7 +473,7 @@ const BRAND_PROMPTS = (() => {
       block("What to show", [cap1(showScene(use, f, pr)), about ? `It goes with this message: ${stop(use.id === "hiring" ? "We are hiring. Role: " + about : about)}` : null, "One clear subject that people understand in a second."].filter(Boolean)),
       block("How it should look", photoLook(sceneOf(use, f, pr), qrOn(f, pr))),
       qrOn(f, pr) ? block(QR_TITLE, qrRules("one")) : null,
-      block("Shape", [`${cap1(F0.pic)}, or the nearest shape you can make. At least 2000 px wide.`, SOCIAL.includes(format) ? `Keep people and things in the right two thirds of the photo. The left third is a plain, bright, empty background, because our words go there.${format === "landscape" ? "" : " Leave some empty space at the top too."}` : "Keep the subject in the middle, with space around it, because I will crop the edges."]),
+      block("Shape", [`${cap1(F0.pic)}, or the nearest shape you can make, as large as your picture tool allows. Don't enlarge it afterwards.`, SOCIAL.includes(format) ? `Keep people and things in the right two thirds of the photo. The left third is a plain, bright, empty background, because our words go there.${format === "landscape" ? "" : " Leave some empty space at the top too."}` : "Keep the subject in the middle, with space around it, because I will crop the edges."]),
       block("Leave these out", photoOut(qrOn(f, pr))),
       "Before you give it to me, look at the hands, the faces and the bottles. If anything looks odd, make it again." + (qrOn(f, pr) ? " " + QR_CHECK : ""),
     ];
