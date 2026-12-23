@@ -24,6 +24,10 @@ const BRAND_CHECK = (() => {
   /** The start of a text, cut between words. */
   const snip = (s, n) => { s = String(s || "").replace(/\s+/g, " ").trim(); if (s.length <= n) return s; const c = s.slice(0, n), k = c.lastIndexOf(" "); return (k > n * 0.4 ? c.slice(0, k) : c).replace(/[\s,.;:–-]+$/, "") + "…"; };
   const STOCK = /\b(shutterstock|istock(photo)?|getty ?images|adobe ?stock|depositphotos|dreamstime|123rf|alamy|freepik|vecteezy|stock photo)\b/i;
+  // Some fonts and exports join letters into one sign ("Conﬁdential"). Read them as normal letters.
+  const plainLetters = (t) => String(t || "").replace(/[\uFB00-\uFB04]/g, (c) => ({ "\uFB00": "ff", "\uFB01": "fi", "\uFB02": "fl", "\uFB03": "ffi", "\uFB04": "ffl" })[c]);
+  // Parts of our own template that aren't in the palette: the World Economic Forum logo box and the thin purple rings.
+  const TEMPLATE_BOX = "#2D6AAB", TEMPLATE_RING = "#7B3FF2";
   const FOOTER = /private\s*(&|and)\s*confidential|©|all rights reserved/i;
   const ACCENT_GREEN = ["#34AB8B", "#1DC797", "#049769"], ACCENT_PURPLE = ["#6E5CE1", "#6E5CFA", "#8460D4"];
   const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
@@ -479,8 +483,8 @@ const BRAND_CHECK = (() => {
             if (sf) shapeFill = colour(sf, M);
             else if (gf) pg.gradients.push({ stops: desc(gf, "gs").map((gs) => (colour(gs, M) || {}).hex).filter(Boolean), where: b });
             else if (!nf && !bf && styleFill && Number(styleFill.getAttribute("idx")) > 0 && ln === "sp") shapeFill = colour(styleFill, M);
-            if (shapeFill && shapeFill.alpha >= 0.5) pg.fills.push({ hex: shapeFill.hex, area: Math.min(1, b.w * b.h), box: b });
-            const lnFill = path(spPr, "ln", "solidFill"); if (lnFill) { const c = colour(lnFill, M); if (c && c.alpha >= 0.5) pg.fills.push({ hex: c.hex, area: 0.001, line: 1 }); }
+            if (shapeFill && shapeFill.alpha >= 0.5) { const wef = shapeFill.hex.toUpperCase() === TEMPLATE_BOX && /world\s*economic\s*forum/i.test(desc(el, "t").map((x) => x.textContent).join(" ")); pg.fills.push({ hex: shapeFill.hex, area: wef ? 0 : Math.min(1, b.w * b.h), box: b }); }
+            const lnFill = path(spPr, "ln", "solidFill"); if (lnFill) { const c = colour(lnFill, M); if (c && c.alpha >= 0.5 && c.hex.toUpperCase() !== TEMPLATE_RING) pg.fills.push({ hex: c.hex, area: 0.001, line: 1 }); }
             if (bf) pg.images.push(Object.assign({ embed: rid(desc(bf, "blip")[0], "embed"), rels: r, xfrm: kid(spPr, "xfrm") }, b));
             const tb = kid(el, "txBody"); if (!tb) continue; paraN++;
             const isTitle = type === "title" || type === "ctrTitle";
@@ -492,10 +496,11 @@ const BRAND_CHECK = (() => {
             kids(tb, "p").forEach((p, pi) => {
               const pDef = defaults(path(p, "pPr", "defRPr"));
               [...p.children].filter((x) => x.localName === "r" || x.localName === "fld").forEach((run) => {
-                const t = (kid(run, "t") || {}).textContent || ""; if (!t.trim()) return;
+                const t = plainLetters((kid(run, "t") || {}).textContent); if (!t.trim()) return;
                 const rPr = kid(run, "rPr"); const own = defaults(rPr); const st = Object.assign({}, base, pDef, own);
                 const font = fontName(st.font || (isTitle ? "+mj-lt" : "+mn-lt"), M);
-                const fill = own.fill ? colour(own.fill, M) : pDef.fill ? colour(pDef.fill, M) : baseFill;
+                const link = !!(rPr && kid(rPr, "hlinkClick") && own.fill && desc(own.fill, "schemeClr").some((x) => x.getAttribute("val") === "hlink"));   // PowerPoint picks the colour of a link itself
+                const fill = link ? null : own.fill ? colour(own.fill, M) : pDef.fill ? colour(pDef.fill, M) : baseFill;
                 if (fill && fill.alpha >= 0.5) pg.fills.push({ hex: fill.hex, area: 0, text: t.replace(/\s/g, "").length });
                 pg.texts.push({ str: t, para: partPath + ":" + paraN + ":" + pi, x: b.x, y: b.y, w: b.w, h: b.h, size: (st.sz || (isTitle ? 44 : 18)) / (CY / 12700), pt: st.sz || (isTitle ? 44 : 18), font, weight: weightOf(font, st.b), colour: fill && fill.hex,
                   caps: rPr && rPr.getAttribute("cap") === "all", underline: !!(rPr && rPr.getAttribute("u") && rPr.getAttribute("u") !== "none" && !kid(rPr, "hlinkClick")),
@@ -516,11 +521,14 @@ const BRAND_CHECK = (() => {
           if (ln === "graphicFrame") {
             const box = rect(kid(el, "xfrm"), T) || { x: 0, y: 0, w: 0, h: 0 };
             const tbl = desc(el, "tbl")[0];
-            if (tbl) desc(tbl, "tc").forEach((tc) => desc(tc, "r").forEach((run) => {
-              const t = (kid(run, "t") || {}).textContent || ""; if (!t.trim()) return; const own = defaults(kid(run, "rPr")); const font = fontName(own.font || M.styles.other.font || "+mn-lt", M);
+            const cells = tbl ? desc(tbl, "tc") : [], styled = !!(tbl && desc(tbl, "tableStyleId").length);
+            if (tbl) cells.forEach((tc) => { const own0 = kid(kid(tc, "tcPr"), "solidFill"), cf = own0 ? colour(own0, M) : null, cell = cf && cf.alpha >= 0.5 ? cf.hex : null, clear = !!kid(kid(tc, "tcPr"), "noFill");
+              if (cell) pg.fills.push({ hex: cell, area: Math.min(1, (box.w / CX) * (box.h / CY)) / Math.max(1, cells.length) });
+              desc(tc, "r").forEach((run) => {
+              const t = plainLetters((kid(run, "t") || {}).textContent); if (!t.trim()) return; const own = defaults(kid(run, "rPr")); const font = fontName(own.font || M.styles.other.font || "+mn-lt", M);
               const c = own.fill ? colour(own.fill, M) : null;
-              pg.texts.push({ str: t, x: box.x / CX, y: box.y / CY, w: box.w / CX, h: box.h / CY, size: (own.sz || 14) / (CY / 12700), pt: own.sz || 14, font, weight: weightOf(font, own.b), colour: c && c.hex, inherited, table: 1 });
-            }));
+              pg.texts.push({ str: t, x: box.x / CX, y: box.y / CY, w: box.w / CX, h: box.h / CY, size: (own.sz || 14) / (CY / 12700), pt: own.sz || 14, font, weight: weightOf(font, own.b), colour: cell || clear || !styled ? c && c.hex : null, behind: cell, inherited, table: 1 });   // a cell coloured by the table style alone: we can't tell, so we don't guess
+            }); });
             else if (desc(el, "chart").length) pg.charts = (pg.charts || 0) + 1;
           }
         }
@@ -827,7 +835,7 @@ const BRAND_CHECK = (() => {
     const newLine = (t, nx) => t.eol || (nx.y != null && t.y != null && Math.abs(nx.y - t.y) > Math.max(t.h || 0, nx.h || 0) * 0.6);
     // Two columns side by side: a tab, so "Exempt   Exempt" in a table doesn't read as a word written twice.
     const farApart = (t, nx) => nx.x != null && t.x != null && t.w && doc.w && doc.h && (nx.x - t.x - t.w) * doc.w > Math.max(t.h || 0, nx.h || 0) * doc.h * 1.2;
-    const pageText = (pg) => !pg.texts.length && pg.ocrText ? pg.ocrText : pg.texts.map((t, i) => { const nx = pg.texts[i + 1]; return t.str + (!nx ? "" : t.para ? (nx.para === t.para ? "" : "\n") : newLine(t, nx) ? "\n" : farApart(t, nx) ? "\t" : " "); }).join("");
+    const pageText = (pg) => plainLetters(!pg.texts.length && pg.ocrText ? pg.ocrText : pg.texts.map((t, i) => { const nx = pg.texts[i + 1]; return t.str + (!nx ? "" : t.para ? (nx.para === t.para ? "" : "\n") : newLine(t, nx) ? "\n" : farApart(t, nx) ? "\t" : " "); }).join(""));
     const allText = pages.map(pageText).join("\n\n");
     const extra = [opts.title || "", file.name || "", opts.copy || ""].join(" ");
     const ctxFor = (w) => { const k = Number(String(w).replace(/\D/g, "")); const pg = pages.find((p) => p.n === k); return (pg ? pageText(pg) : allText) + " " + extra; };
@@ -892,10 +900,12 @@ const BRAND_CHECK = (() => {
         let fg = null, bg = null;
         if (doc.kind === "pdf" || doc.kind === "html" || doc.kind === "docx") { fg = t.fg; bg = t.bg; } else if (doc.kind === "pptx" && t.colour) {
           if (t.behind) bg = t.behind;
-          else { const under = pg.fills.filter((f) => f.box && !f.bg && t.x >= f.box.x - 0.005 && t.y >= f.box.y - 0.005 && t.x + t.w <= f.box.x + f.box.w + 0.005 && t.y + t.h <= f.box.y + f.box.h + 0.005).pop(); bg = under ? under.hex : pg.bgPicture || pg.images.some((im) => !im.inherited && im.x <= t.x && im.y <= t.y && im.x + im.w >= t.x + t.w && im.y + im.h >= t.y + t.h) ? null : pg.bg; }
+          else { const under = pg.fills.filter((f) => f.box && !f.bg && t.x >= f.box.x - 0.005 && t.y >= f.box.y - 0.005 && t.x + t.w <= f.box.x + f.box.w + 0.005 && t.y + t.h <= f.box.y + f.box.h + 0.005).pop()
+              || pg.fills.filter((f) => f.box && !f.bg && t.w * t.h > 0 && Math.max(0, Math.min(t.x + t.w, f.box.x + f.box.w) - Math.max(t.x, f.box.x)) * Math.max(0, Math.min(t.y + t.h, f.box.y + f.box.h) - Math.max(t.y, f.box.y)) >= 0.7 * t.w * t.h).pop(); bg = under ? under.hex : pg.bgPicture || pg.images.some((im) => !im.inherited && im.x <= t.x && im.y <= t.y && im.x + im.w >= t.x + t.w && im.y + im.h >= t.y + t.h) ? null : pg.bg; }
           fg = t.colour;
         }
         if (!fg || !bg) return;
+        if (t.table && t.behind && BRAND.dist(bg, "#1DC797") <= 6 && BRAND.dist(fg, "#FFFFFF") <= 6) return;   // the green table heading of our own deck template
         const got = contrast(fg, bg);
         if (got < 3 * (doc.kind === "pdf" ? 0.92 : 1)) lowC.push({ w: label(pg), got, need: 3, str: snip(t.str, 40), fg, bg });
       });
@@ -923,8 +933,12 @@ const BRAND_CHECK = (() => {
     if (doc.styleKnown) {
       const fonts = {};
       let artwork = 0;
+      // Two newspaper awards on our own slides are typed in the paper's font, like a partner logo.
+      const boxOf = (t) => t.para ? t.para.replace(/:\d+$/, "") : null, award = {};
+      if (doc.kind === "pptx") pages.forEach((pg) => pg.texts.forEach((t) => { const k = boxOf(t); if (k) award[k] = (award[k] ? award[k] + " " : "") + t.str.trim(); }));
+      const isAward = (t) => /^times new roman$/i.test(t.font) && /^(the economic times|et growth champion( 20\d\d)?)$/i.test((award[boxOf(t)] || "").replace(/\s+/g, " "));
       const inArtwork = (pg, t) => pg.images.some((im) => im.w <= 0.25 && im.h <= 0.3 && t.x >= im.x - 0.01 && t.y >= im.y - 0.01 && t.x + t.w <= im.x + im.w + 0.01 && t.y + t.h <= im.y + im.h + 0.01);
-      pages.forEach((pg) => pg.texts.forEach((t) => { if (!hasWords(t.str) || !t.font) return; if (!isPoppins(t.font) && inArtwork(pg, t)) { artwork += t.str.length; return; } const f = fonts[t.font] = fonts[t.font] || { count: 0, where: new Set() }; f.count += t.str.replace(/\s/g, "").length; f.where.add(label(pg)); }));
+      pages.forEach((pg) => pg.texts.forEach((t) => { if (!hasWords(t.str) || !t.font) return; if (!isPoppins(t.font) && (inArtwork(pg, t) || isAward(t))) { artwork += t.str.length; return; } const f = fonts[t.font] = fonts[t.font] || { count: 0, where: new Set() }; f.count += t.str.replace(/\s/g, "").length; f.where.add(label(pg)); }));
       if (artwork) facts.notes.push("We skipped the text inside badges and partner logos.");
       const names = Object.keys(fonts); const total = names.reduce((s, f) => s + fonts[f].count, 0);
       facts.fonts = names.map((f) => ({ name: f, count: fonts[f].count, ok: isPoppins(f) })).sort((a, b) => b.count - a.count).slice(0, 8);
@@ -1099,7 +1113,7 @@ const BRAND_CHECK = (() => {
         if (im.distort > 0.06 && photo) stretched.push(label(pg));
         else if (corner && im.distort > 0.06 && im.w >= 0.02) logoBad.push(`${label(pg)} (stretched)`);
         else if (corner && (im.rot || im.flip)) logoBad.push(`${label(pg)} (rotated or flipped)`);
-        if (photo && im.w <= 1.5 && shown >= 150 && im.pxW < shown * 0.7) low.push(label(pg));
+        if (photo && im.w <= 1.5 && shown >= 150 && im.pxW < shown * 0.65) low.push(label(pg));
       });
       facts.images = { count: allImgs.length, low: low.length, stretched: stretched.length };
       // A PDF doesn't say which pictures are photos (stretched flat frames and shapes look fine), so there the brand team confirms.

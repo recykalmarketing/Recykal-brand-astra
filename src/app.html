@@ -812,7 +812,7 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
   const UPLOAD_MAX_MB = 25;
   function uploadProblem(f) {
     if (!f.size) return "That file is empty.";
-    if (f.size > UPLOAD_MAX_MB * 1048576) return `This file is ${(f.size / 1048576).toFixed(1)} MB; the limit is ${UPLOAD_MAX_MB} MB. Compress the pictures, or share it as a Google Drive link instead.`;
+    if (f.size > UPLOAD_MAX_MB * 1048576) return `This file is ${(f.size / 1048576).toFixed(1)} MB; the limit is ${UPLOAD_MAX_MB} MB. ${/\.pptx?$/i.test(f.name || "") ? "Save the presentation as a PDF and upload that" : "Compress the pictures"}, or share it as a Google Drive link instead.`;
     return "";
   }
   const fileBadge = (name) => { const ext = (String(name || "").match(/\.([a-z0-9]{1,5})$/i) || [, "FILE"])[1].toUpperCase(); return ext; };
