@@ -265,7 +265,7 @@ const BRAND_PROMPTS = (() => {
         "Every content slide: white, title at the top left, the green shape in the top-left corner and the purple shape in the bottom-right corner, as they are on the template.",
         use.one ? null : "Section slides, if you need them: the template's black separator slide.",
         use.one ? null : `Last slide: the template's “Thank You!” slide with ${web}, ${email} and ${phone}.`,
-        `Footer on every slide: “Private & Confidential” at the bottom left and “© ${YEAR}, All rights reserved” at the bottom right. Keep the exact words.`,
+        `Footer on every slide: “Private & Confidential” at the bottom left and “© ${YEAR}, All rights reserved” at the bottom right. Keep the exact words. The text at the bottom right stops before the purple shape and never touches it.`,
         "Don't stretch, recolour or retype the logo."].filter(Boolean)),
       use.parts.length && !use.one ? block("Slides, in this order", `Change the number of slides if you need to.\n` + use.parts.map((p, i) => `${i + 1}. ${p}`).join("\n")) : null,
       block("Layout", ["One idea per slide. The title says the point, not only the topic.", "Up to 5 bullets a slide, up to 10 words each. If there is more, make another slide.", "Use the template's own table, steps and picture layouts. Pictures go in its slanted picture shape and are never stretched.", "The small icons on the template's steps slides are only samples. Never keep them. Put a different icon in each circle, one that shows that step and fills about half of the circle. If you can't make icons, write the step number in the circle instead.", "Keep text away from the edges and the corner shapes."]),
@@ -275,7 +275,7 @@ const BRAND_PROMPTS = (() => {
       block("Wording", writing({}, "slide", pr)),
       block("Numbers you may use", ["For numbers about Recykal, use only these, word for word."].concat(facts(pr, use))),
       decide(),
-      block("Check before you give it to me", ["No sample text and no sample icon from the template is left. Look at a picture of every slide to be sure.", "The footer is on every slide and the year is " + YEAR + ".", "All text is in Poppins."]),
+      block("Check before you give it to me", ["No sample text and no sample icon from the template is left. Look at a picture of every slide to be sure.", "The footer is on every slide and the year is " + YEAR + ".", "All text is in Poppins.", "The PowerPoint file (.pptx) is attached to your answer, so I can download it."]),
     ];
   }
   function designDoc(use, f, pr) {
@@ -297,7 +297,7 @@ const BRAND_PROMPTS = (() => {
       block("Wording", writing({}, "document", pr)),
       block("Numbers you may use", ["For numbers about Recykal, use only these, word for word."].concat(facts(pr, use))),
       decide(),
-      block("Check before you give it to me", ["No sample text from the template is left.", "The footer is on every page and the year is " + YEAR + ".", "All text is in Poppins."]),
+      block("Check before you give it to me", ["No sample text from the template is left.", "The footer is on every page and the year is " + YEAR + ".", "All text is in Poppins.", "The Word file (.docx) is attached to your answer, so I can download it."]),
     ];
   }
   // The AI tool writes only the content. The Prompt library page puts it on our HTML template, so the logo, shapes and footer can't change.
