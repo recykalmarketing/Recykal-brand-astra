@@ -138,7 +138,19 @@ async function main() {
   });
 
   // ---------- the app's server functions ----------
-  server.post("/api/:fn", express.json({ limit: "36mb" }), async (req, res) => {
+  // Files share a fixed budget of memory: small ones go through together, big ones wait their turn, so many large uploads
+  // at once can't use up the server's memory. An upload that stops moving for two minutes is dropped and gives its turn back.
+  const BUDGET = 34 * 1048576; let inUse = 0; const waiting = [];
+  const takeTurn = (req, res, next) => {
+    if (!["uploadForQc", "fileForQc"].includes(req.params.fn)) return next();
+    if (!signedIn(req)) return res.status(401).json({ error: "Your sign-in has expired. Sign in again." });
+    const size = Math.min(BUDGET, req.params.fn === "fileForQc" ? BUDGET : Math.max(1048576, Number(req.get("content-length")) || BUDGET));
+    const job = { size, started: false, start() { job.started = true; inUse += size; req.setTimeout(120000, () => req.destroy()); next(); } };
+    const pump = () => { while (waiting.length && inUse + waiting[0].size <= BUDGET) waiting.shift().start(); };
+    res.on("close", () => { if (job.started) inUse -= size; else { const i = waiting.indexOf(job); if (i >= 0) waiting.splice(i, 1); } pump(); });
+    waiting.push(job); pump();
+  };
+  server.post("/api/:fn", takeTurn, express.json({ limit: "36mb" }), async (req, res) => {
     const email = signedIn(req);
     if (!email) return res.status(401).json({ error: "Your sign-in has expired. Sign in again." });
     // Only this page may call the API: a same-origin request with the app's header (a cross-site form can't send either).
@@ -147,12 +159,18 @@ async function main() {
     const fn = req.params.fn, args = Array.isArray(req.body && req.body.args) ? req.body.args : [];
     if (!API.has(fn)) return res.status(404).json({ error: "Unknown function." });
     try {
+      await store.ready();
       let result;
       if (fn === "uploadForQc") result = await uploadForQc(email, ...args);
       else if (fn === "fileForQc") result = await fileForQc(req, email, ...args);
       else result = app.call(fn, args, email);
       await store.flush();
-      res.json({ result });
+      if (fn === "getState") {
+        // The page asks every minute. If nothing changed since its last copy (its tag matches), a short "same" goes back.
+        const body = JSON.stringify(result), tag = crypto.createHash("sha1").update(body).digest("base64url");
+        if (args[0] === tag) res.json({ result: { same: true } });
+        else res.type("json").send(`{"result":${body.slice(0, -1)},"tag":"${tag}"}}`);
+      } else res.json({ result });
       daily();
     } catch (e) {
       await store.flush().catch(() => {});
@@ -203,7 +221,7 @@ async function main() {
   // ---------- uploaded files and the admin backup ----------
   server.get("/files/:id", async (req, res) => {
     if (!signedIn(req)) return res.redirect("/");
-    const f = await store.getFile(req.params.id);
+    let f; try { f = await store.getFile(req.params.id); } catch (e) { console.warn("Opening a file failed:", e.message); return res.status(503).type("text").send("This file can't be opened just now. Try again in a minute."); }
     if (!f) return res.status(404).type("text").send("This file no longer exists.");
     const inline = INLINE_TYPES.has(f.mime);
     res.set({ "Content-Type": inline ? f.mime : "application/octet-stream", "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${String(f.name).replace(/[^\w .()-]/g, "_")}${f.mime === PPTX && !/\.pptx$/i.test(f.name) ? ".pptx" : ""}"`,

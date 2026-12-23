@@ -708,18 +708,23 @@ function write(path, op, data) {
       if (id !== email) throw new Error("You can only change your own submissions.");
       if (op !== "set") throw new Error("Unsupported operation.");
       const items = (data && data.items) || {};
-      const sids = Object.keys(items).slice(0, 300);
+      const sids = Object.keys(items).slice(0, 3000);
+      // Only a submission the person withdrew is removed. One this page doesn't know about (sent from another tab or phone) stays.
+      const removed = (Array.isArray(data && data.removed) ? data.removed : []).map(String).filter((k) => !items[k]);
       const name = nameOf_(email);
       const briefs = {}; rows_("Requests").forEach((r) => { briefs[r.key] = r.obj.title; });
       const all = rows_("Submissions");
       const mine = all.filter((r) => r.obj.email === email);
       const before = {}; mine.forEach((r) => { before[r.key] = r.obj.entry; });
-      deleteRows_("Submissions", mine.filter((r) => sids.indexOf(r.key) < 0).map((r) => r.row));
+      deleteRows_("Submissions", mine.filter((r) => removed.indexOf(r.key) >= 0).map((r) => r.row));
       const fresh = rows_("Submissions");
       sids.forEach((sid) => {
         if (!/^[A-Za-z0-9-]{1,60}$/.test(sid)) throw new Error("Invalid submission id.");
         if (all.filter((r) => r.key === sid && r.obj.email !== email)[0]) throw new Error("Invalid submission id.");
         const e = cleanSubmission_(items[sid]);
+        // Skip what hasn't changed, and an older copy from a tab that was left open.
+        const was = before[sid];
+        if (was && (JSON.stringify(was) === JSON.stringify(e) || e.version < was.version || (e.version === was.version && e.submittedAt < was.submittedAt))) return;
         const row = fresh.filter((r) => r.key === sid)[0];
         writeRow_("Submissions", row && row.row, [sid, email, name, e.team, e.title, e.kind, e.format, e.channel, e.audience, e.neededBy, e.link, e.notes, briefs[e.briefId] || "", e.submittedAt, e.version, e.precheck.score, { email: email, entry: e }]);
         const prev = before[sid];

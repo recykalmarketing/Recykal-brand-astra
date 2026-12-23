@@ -2955,7 +2955,7 @@ const BRAND_PROMPTS = (() => {
       S.db.doc("reviews/" + S.uid).onSnapshot((d) => { S.myReviews = (d.exists && d.data().items) || {}; render(); }, onErr);
       S.db.doc("threads/" + S.uid).onSnapshot((d) => { S.myThreads = (d.exists && d.data().items) || {}; render(); }, onErr);
     }
-    if (S.isAdmin) {
+    if (S.isAdmin || S.realAdmin) {                                     // also in the employee view: a brand team member can switch at any time
       S.db.collection("subs").onSnapshot((snap) => { const m = {}; snap.docs.forEach((d) => { m[d.id] = d.data().items || {}; }); S.allSubs = m; render(); }, onErr);
       S.db.collection("reviews").onSnapshot((snap) => { const m = {}; snap.docs.forEach((d) => { m[d.id] = d.data().items || {}; }); S.allReviews = m; render(); }, onErr);
       S.db.collection("threads").onSnapshot((snap) => { const m = {}; snap.docs.forEach((d) => { m[d.id] = d.data().items || {}; }); S.allThreads = m; render(); }, onErr);
@@ -3353,8 +3353,8 @@ const BRAND_PROMPTS = (() => {
     const items = list.filter((b) => !b.closed || rowsByBrief[b.id]);
     const foot = (b, k) => { const r = rowsByBrief[b.id];
       if (k === "todo") return h("div", { class: "row", style: "justify-content:space-between" }, h("span", { class: "small", text: "Due " + fmtDeadline(b.deadline) }), h("button", { class: "btn btn-dark btn-sm", disabled: !S.uid || null, onclick: () => openSubmit({ briefId: b.id }) }, "Submit work"));
-      if (k === "changes") return h("div", { class: "row", style: "justify-content:space-between" }, r.score != null ? scoreBadge(r.score) : null, h("button", { class: "btn btn-primary btn-sm", onclick: () => openSubmit({ edit: r }) }, "Submit a revision"));
-      return h("div", { class: "row", style: "justify-content:space-between" }, pill(r.status), r.score != null ? scoreBadge(r.score) : null); };
+      if (k === "changes") return h("div", { class: "row", style: "justify-content:space-between" }, r.score != null && showScore(r) ? scoreBadge(r.score) : null, h("button", { class: "btn btn-primary btn-sm", onclick: () => openSubmit({ edit: r }) }, "Submit a revision"));
+      return h("div", { class: "row", style: "justify-content:space-between" }, pill(r.status), r.score != null && showScore(r) ? scoreBadge(r.score) : null); };
     return board(MY_STAGES.map(([k, label]) => ({ label, empty: k === "todo" ? "You're all caught up" : "Nothing here",
       items: items.filter((b) => myTaskStage(b) === k).sort(byPriority).map((b) => taskCard(b, { foot: foot(b, k) })) })));
   }
@@ -3463,6 +3463,8 @@ const BRAND_PROMPTS = (() => {
     ];
   }
 
+  // The brand team can ask for changes on work that scored well. A green 100 next to "Changes requested" only confuses, so it's left out.
+  const showScore = (r) => !((r.status === "changes" || r.status === "rejected") && r.score >= 85);
   function subCard(r) {
     const { sub, rev, status, late } = r;
     const b = sub.briefId && briefById(sub.briefId);
@@ -3476,7 +3478,7 @@ const BRAND_PROMPTS = (() => {
             late === true ? h("span", { class: "late", text: "After deadline" }) : late === false ? h("span", { class: "ontime", text: "On time" }) : null,
             sub.channel ? h("span", { text: sub.channel + (sub.audience ? ` · ${sub.audience}` : "") }) : null,
             sub.neededBy ? h("span", { text: "Needed by " + fmtDeadline(sub.neededBy) }) : null)),
-        h("div", { class: "actions" }, reviewed ? scoreBadge(r.score) : null, pill(status))),
+        h("div", { class: "actions" }, reviewed && showScore(r) ? scoreBadge(r.score) : null, pill(status))),
       progressSteps(status, r),
       S.aiRunning[r.sid] ? h("div", { class: "ai-wait" }, h("span", { class: "spin" }), h("div", null, h("b", { text: S.aiStage[r.sid] || "Checking your file" }), h("div", { class: "small", text: "Measuring fonts, colours, layout and copy on every page, in your browser. Keep this tab open: it takes a few seconds." }))) : null,
       !S.aiRunning[r.sid] && S.aiErr[r.sid] ? h("div", { class: "notice" }, S.aiErr[r.sid], " ", h("button", { class: "linkbtn", onclick: () => startAiReview(r.uid, r.sid) }, "Run the check again")) : null,
@@ -3484,11 +3486,11 @@ const BRAND_PROMPTS = (() => {
         h("div", null, h("div", { class: "small", text: `Approval ID · quote it when you publish or share this externally` }), h("b", { class: "tnum", text: approvalId(r.sid, rev.at) })),
         h("button", { class: "btn btn-ghost btn-sm", onclick: () => copyText(approvalId(r.sid, rev.at)) }, "Copy")) : null,
       sub.link ? h("div", null, h("a", { href: sub.link, target: "_blank", rel: "noopener", style: "font-size:13px;font-weight:500" }, linkLabel(sub.link) + " ↗")) : null,
-      rev && rev.ai && (reviewed || rev.by === "ai") && !(r.status === "approved" && rev.by !== "ai") ? aiReport(rev.ai, reviewed && rev.by === "ai" ? r.score : null, { title: rev.by !== "ai" ? "Automatic check" : reviewed ? undefined : "Passed the automatic check: the brand team checks the rest by eye" }) : null,
       reviewed && rev && rev.by !== "ai" && (rev.comment || flagged.length) ? h("div", { class: "feedback" },
         h("div", { class: "small", text: `Brand team feedback · ${fmtDateTime(rev.at)}` }),
         flagged.length ? h("div", { class: "chips" }, flagged.map(([k, l]) => h("span", { class: "chip " + rev.qc[k], text: `${l}: ${rev.qc[k] === "fail" ? "fail" : "minor"}` }))) : null,
         rev.comment ? h("div", { text: rev.comment, style: "white-space:pre-wrap" }) : null) : null,
+      rev && rev.ai && (reviewed || rev.by === "ai") && !(r.status === "approved" && rev.by !== "ai") ? aiReport(rev.ai, reviewed && rev.by === "ai" ? r.score : null, { decided: rev.by !== "ai", title: rev.by !== "ai" ? "Automatic check" : reviewed ? undefined : "Passed the automatic check: the brand team checks the rest by eye" }) : null,
       threadBox(r.uid, r.sid, false),
       h("div", { class: "actions" },
         status === "changes" || status === "rejected" ? h("button", { class: "btn btn-primary btn-sm", onclick: () => openSubmit({ edit: r }) }, "Submit a revised version") : null,
@@ -3582,11 +3584,11 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
       c.fix ? h("p", { class: "fix-how" }, h("b", { text: "How to fix: " }), c.fix) : null); };
     return h("div", { class: "ai-report" },
       h("div", { class: "ai-head" }, h("img", { src: AI_PROFILE.avatarUrl, alt: "" }),
-        h("div", { style: "min-width:0" }, h("b", { text: opts.title || "Brand Astra check" }), ai.simulated ? h("span", { class: "chip na", style: "margin-left:6px", text: "Sample data" }) : null, h("div", { class: "small", text: ai.summary || "" })),
+        h("div", { style: "min-width:0" }, h("b", { text: opts.title || "Brand Astra check" }), ai.simulated ? h("span", { class: "chip na", style: "margin-left:6px", text: "Sample data" }) : null, h("div", { class: "small", text: opts.decided && !fails.length ? "The automatic check found nothing to fix. Please follow the brand team's feedback above." : ai.summary || "" })),
         score != null && !blind ? scoreBadge(score) : null),
       fails.length ? h("div", { class: "fix-list" }, h("div", { class: "lbl", text: fails.length === 1 ? "What to fix" : `What to fix (${fails.length}), most important first` }), fails.map(fixItem))
         : null,
-      eyeWords.length ? h("p", { class: "small eye-line", text: `The brand team will also look at ${listWords(eyeWords)} by eye before approving.` }) : null,
+      eyeWords.length && !opts.decided ? h("p", { class: "small eye-line", text: `The brand team will also look at ${listWords(eyeWords)} by eye before approving.` }) : null,
       passed.length ? h("details", { class: "qc-pass" }, h("summary", { text: `What's already right (${passed.length})` }),
         h("div", { class: "qc-group" }, passed.map((c) => h("div", { class: "qc-ok" }, h("i", { text: "✓" }), h("span", { text: plainName(c.id) }))))) : null,
       h("details", { class: "qc-pass" }, h("summary", { text: "Details from your file" }),
@@ -3653,7 +3655,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     btn.addEventListener("click", async () => {
       if (!armed) { armed = true; btn.textContent = "Click again to withdraw"; btn.className = "btn btn-bad btn-sm"; setTimeout(() => { armed = false; btn.textContent = "Withdraw"; btn.className = "btn btn-ghost btn-sm"; }, 4000); return; }
       btn.disabled = true; const items = { ...S.mine }; delete items[r.sid];
-      try { await S.db.doc("subs/" + S.uid).set({ items, updatedAt: nowIso() }); toast("Submission withdrawn"); } catch (e) { toast("Couldn't withdraw: " + (e.message || e.code)); btn.disabled = false; }
+      try { await S.db.doc("subs/" + S.uid).set({ items, removed: [r.sid], updatedAt: nowIso() }); toast("Submission withdrawn"); } catch (e) { toast("Couldn't withdraw: " + (e.message || e.code)); btn.disabled = false; }
     });
     return btn;
   }
@@ -4730,7 +4732,12 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     const snapCol = (c) => { const docs = Object.keys(state[c] || {}).map((id) => snapDoc(c + "/" + id)); return { docs, size: docs.length, empty: !docs.length }; };
     const fire = () => listeners.slice().forEach((l) => l.fn(l.doc ? snapDoc(l.doc) : snapCol(l.col)));
     const listen = (l) => { listeners.push(l); setTimeout(() => l.fn(l.doc ? snapDoc(l.doc) : snapCol(l.col)), 0); return () => { listeners = listeners.filter((x) => x !== l); }; };
-    async function reload() { state = await gs("getState"); applyPeople(state); fire(); }
+    let latest = 0;
+    async function reload() {
+      const n = ++latest, st = await gs("getState", state.tag || "");
+      if (n !== latest || (st && st.same)) return;                      // a newer refresh is on its way, or nothing changed
+      state = st; applyPeople(state); fire();
+    }
     const writeOp = (p, op) => async (d) => { await gs("write", p, op, d ? clone(d) : null); await reload(); };
     const docRef = (p) => ({ id: p.split("/").pop(), path: p, get: async () => snapDoc(p), set: writeOp(p, "set"), update: writeOp(p, "update"), delete: () => writeOp(p, "delete")(), onSnapshot: (fn) => listen({ doc: p, fn }) });
     return { doc: docRef, collection: (c) => ({ path: c, doc: (id) => docRef(c + "/" + (id || newId())), onSnapshot: (fn) => listen({ col: c, fn }) }), reload };
