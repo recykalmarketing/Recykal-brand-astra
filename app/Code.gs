@@ -247,8 +247,10 @@ const BRAND = (() => {
       }
     });
     if (opts.audience !== "Internal") {
+      // Text read from a picture can have marks from a photo beside it, after a tab. Without them, a name split over two lines is whole again.
+      const flat = [text, text.replace(/\t[^\n]*/g, "")].map((t) => t.replace(/\s+/g, " "));
       [["EPR", /extended producer responsibility/i], ["AFR", /alternative fuel/i], ["DRS", /deposit refund system/i]].forEach(([a, full]) => {
-        if (new RegExp("\\b" + a + "\\b").test(text) && !full.test(text.replace(/\s+/g, " "))) out.push({ r: "W7", sev: "warn", quote: a, msg: `Many people don't know “${a}”. The first time, write “${{ EPR: "Extended Producer Responsibility (EPR)", AFR: "Alternative Fuel & Raw Material (AFR)", DRS: "Deposit Refund System (DRS)" }[a]}”.` });
+        if (new RegExp("\\b" + a + "\\b").test(text) && !flat.some((t) => full.test(t))) out.push({ r: "W7", sev: "warn", quote: a, msg: `Many people don't know “${a}”. The first time, write “${{ EPR: "Extended Producer Responsibility (EPR)", AFR: "Alternative Fuel & Raw Material (AFR)", DRS: "Deposit Refund System (DRS)" }[a]}”.` });
       });
     }
     const caps = (text.match(/\b[A-Z]{5,}\b/g) || []).filter((w) => !ACRONYMS.has(w));
