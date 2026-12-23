@@ -1959,6 +1959,12 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     const from = down ? t : l, len = (down ? b - t : r - l) || 1;
     /** The middle of each of the n biggest drawings, from 0 to 1 along the row or column. The arrows between them are smaller. */
     box.mid = (n) => { const big = runs.map((q) => ({ c: ((q.a + q.b) / 2 - from) / len, size: (q.b - q.a + 1) * (q.hi - q.lo + 1) })).sort((p, q) => q.size - p.size).slice(0, n).map((q) => q.c).sort((p, q) => p - q); return big.length === n ? big : Array.from({ length: n }, (_, i) => (i + 0.5) / n); };
+    /** The n drawings, each with its own box, without the arrows between them. Null if they can't be told apart. */
+    box.cut = (n) => {
+      const tall = Math.max(...runs.map((q) => q.hi - q.lo + 1), 1), list = runs.filter((q, i) => i === 0 || i === runs.length - 1 || q.hi - q.lo + 1 > tall * 0.28).map((q) => ({ ...q }));
+      while (list.length > n) { let m = 0, best = 1e9; for (let i = 0; i + 1 < list.length; i++) { const g = list[i + 1].a - list[i].b; if (g < best) { best = g; m = i; } } const [p, q] = list.splice(m, 2); list.splice(m, 0, { a: p.a, b: q.b, lo: Math.min(p.lo, q.lo), hi: Math.max(p.hi, q.hi) }); }
+      return n > 1 && list.length === n ? list.map((q) => { const v = [q.a - 2, q.lo - 2, q.b - q.a + 5, q.hi - q.lo + 5], [a2, b2, c2, d2] = down ? [v[1], v[0], v[3], v[2]] : v, x1 = Math.max(0, a2 * k), y1 = Math.max(0, b2 * k); return [x1, y1, Math.min(bmp.width - x1, c2 * k), Math.min(bmp.height - y1, d2 * k)]; }) : null;
+    };
     return box;
   }
   /** The same number of lines, but evened out, so no word sits alone on the last line. */
@@ -1978,48 +1984,87 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
       if (Math.abs(bmp.width / bmp.height / (W / H) - 1) > 0.02) note = `Your picture was ${bmp.width} × ${bmp.height} px, which is another shape. We added white space so nothing is cut off or stretched.`;
       x.fillStyle = "#FFFFFF"; PL_KEEP[fm].forEach((r) => x.fillRect(...r));
     } else {
-      const icons = bmp && iconBox(bmp);
-      if (icons) { const [px, py, pw, ph] = spec.photo, [ix, iy, iw, ih] = icons, aw = Math.min(pw, W - px - spec.text[0]), top = py + 40, ah = ph - 60, down = ih > iw, steps = String(fin.steps || "").split(/\n+/).map((v) => v.trim()).filter(Boolean).slice(0, 5), k = Math.min(aw / iw, ah / ih), y0 = top + Math.max(0, (ah - ih * k) / 2) * 0.5; x.drawImage(bmp, ix, iy, iw, ih, px, y0, iw * k, ih * k);
-        if (steps.length) {
-          await document.fonts.load("600 40px Poppins"); const fs = Math.round(Number(spec.sub.match(/\d+/)[0]) * 1.1), mid = icons.mid(steps.length); x.fillStyle = "#000000"; x.textBaseline = "middle"; x.font = `600 ${fs}px Poppins`;
-          steps.forEach((v, i) => {
-            const at = mid[i], ls = down ? evenLines(x, v, aw - iw * k - 60) : evenLines(x, v, aw / steps.length - 16); x.textAlign = down ? "left" : "center";
-            ls.forEach((t2, j) => { if (down) x.fillText(t2, px + iw * k + 60, y0 + ih * k * at + (j - (ls.length - 1) / 2) * fs * 1.3); else { const half = Math.max(...ls.map((l) => x.measureText(l).width)) / 2; x.fillText(t2, Math.max(px + half, Math.min(px + aw - half, px + iw * k * at)), y0 + ih * k + 44 + fs / 2 + j * fs * 1.3); } });
-          }); x.textAlign = "left"; x.textBaseline = "alphabetic";
-        } }
-      else if (bmp) { const [px, py, pw, ph] = spec.photo, k = Math.max(pw / bmp.width, ph / bmp.height), sw = pw / k, sh = ph / k; x.drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2, sw, sh, px, py, pw, ph);
-        if (k > 1.15) note = "This photo is small, so it may look soft. Use a bigger one if you can."; }
-      const head = (fin.head || "").trim(), sub = (fin.sub || "").trim();
-      if (head || sub) {
-        await Promise.all([document.fonts.load("700 80px Poppins"), document.fonts.load("400 36px Poppins")]);
-        const [tx, ty, tw, th] = spec.text, nums = (s) => s.match(/\d+/g).map(Number); let hs = nums(spec.head)[1], ss = nums(spec.sub)[0], hl, sl, tall; const min = nums(spec.head)[0] * 0.6;
-        for (;;) { x.font = `700 ${hs}px Poppins`; hl = wrapText(x, head, tw); const wide = Math.max(0, ...hl.map((l) => x.measureText(l).width)); x.font = `400 ${ss}px Poppins`; sl = wrapText(x, sub, tw); tall = hl.length * hs * 1.12 + (hl.length && sl.length ? ss * 0.6 : 0) + sl.length * ss * 1.4; if ((tall <= th && wide <= tw) || hs <= min) { if (tall > th || wide > tw) note = "That's too much text for this size. Make it shorter."; break; } hs -= 2; }
-        x.font = `700 ${hs}px Poppins`; hl = evenLines(x, head, tw); x.font = `400 ${ss}px Poppins`; sl = evenLines(x, sub, tw);
-        let y = ty + (fm === "landscape" ? Math.max(0, (th - tall) / 2) : 0); x.fillStyle = "#000000"; x.textBaseline = "alphabetic";
-        x.font = `700 ${hs}px Poppins`; hl.forEach((l) => { x.fillText(l, tx, y + hs * 0.9); y += hs * 1.12; }); if (hl.length && sl.length) y += ss * 0.6;
-        x.font = `400 ${ss}px Poppins`; sl.forEach((l) => { x.fillText(l, tx, y + ss * 1.05); y += ss * 1.4; });
+      await Promise.all([700, 600, 500, 400].map((w) => document.fonts.load(w + " 40px Poppins")));
+      const icons = bmp && iconBox(bmp), col = fin.colour || "#005DFF", nums = (t) => t.match(/\d+/g).map(Number), font = (w, px) => { x.font = `${w} ${px}px Poppins`; }, list = (t) => String(t || "").split(/\n+/).map((v) => v.trim()).filter(Boolean);
+      const head = (fin.head || "").trim(), sub = (fin.sub || "").trim(), cta = (fin.cta || "").trim(), pts = icons ? [] : list(fin.pts).slice(0, 4), steps = list(fin.steps).slice(0, 5), wide = !icons && !pts.length && !fin.page && spec.wide;
+      const tooMuch = "That's too much text for this size. Make it shorter.";
+      x.clearRect(0, 0, W, H); let right = 0; const tight = fm === "landscape" && pts.length > 0;   // where the words beside the photo end
+      const photo = () => {   // drawn last, behind everything: it starts where the words end and fades into the white page, so no word covers the main thing in it
+        let [px, py, pw, ph] = wide || (pts.length && spec.low) || spec.photo; const [fl0, ft, fb] = wide ? spec.wideFade : spec.fade, fl = fin.keep === "left" ? Math.round(fl0 * 0.5) : fl0;
+        if (fl && !wide) { const to = Math.min(Math.round(right - fl * 0.25), Math.round(W * 0.52)); if (to > px) { pw -= to - px; px = to; } }
+        const k = Math.max(pw / bmp.width, ph / bmp.height), sw = pw / k, sh = ph / k;
+        const o = document.createElement("canvas"); o.width = pw; o.height = ph; const g = o.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(bmp, (bmp.width - sw) * ({ left: 0, middle: 0.5 }[fin.keep] ?? (fl ? 0.9 : 0.5)), (bmp.height - sh) / 2, sw, sh, 0, 0, pw, ph);
+        g.globalCompositeOperation = "destination-in"; [[0, 0, fl, 0], [0, 0, 0, ft], [0, ph, 0, ph - (fb || 0)]].forEach((v) => { if (v[0] === v[2] && v[1] === v[3]) return; const f = g.createLinearGradient(...v); f.addColorStop(0, "rgba(0,0,0,0)"); f.addColorStop(1, "#000"); g.fillStyle = f; g.fillRect(0, 0, pw, ph); });
+        x.drawImage(o, px, py); if (k > 1.15 && !note) note = "This photo is small, so it may look soft. Use a bigger one if you can.";
+      };
+      const [tx, ty] = spec.text, tw = icons ? spec.steps[2] : spec.text[2], [ssLo, ssHi] = nums(spec.sub); let ss = ssHi, y = ty; x.textBaseline = "alphabetic";
+      if (head) {
+        const [lo, hi] = nums(spec.head), most = fm === "landscape" && !pts.length && !icons ? 3 : 2; let hs = tight ? Math.round(lo * 0.9) : hi, hl;
+        for (;;) { font(700, hs); hl = wrapText(x, head, tw); if ((hl.length <= most && Math.max(...hl.map((l) => x.measureText(l).width)) <= tw) || hs <= lo * 0.7) break; hs -= 2; } if (hl.length > most) note = tooMuch;
+        hl = evenLines(x, head, tw);
+        const bare = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}+.%]/gu, "").replace(/\.$/, ""), words = hl.join(" ").split(/\s+/), want = String(fin.hi || "").split(/\s+/).map(bare).filter(Boolean); let a = -1, n = want.length;   // which words are in colour
+        if (n) a = words.findIndex((_, q) => want.every((w, z) => words[q + z] && bare(words[q + z]) === w)); if (a < 0 && words.length > 2) { n = Math.min(3, Math.floor(words.length / 2)); a = words.length - n; }
+        let q = 0; hl.forEach((l) => { let lx = tx; l.split(/\s+/).forEach((w) => { x.fillStyle = a >= 0 && q >= a && q < a + n ? col : "#000000"; x.fillText(w, lx, y + hs * 0.95); lx += x.measureText(w + " ").width; q++; }); y += hs * 1.2; });
+        y += 18; x.fillStyle = col; x.fillRect(tx, y, 130, 4); y += 24;
       }
+      if (sub) { const sw2 = wide || icons || fm === "story" ? tw : spec.subW; font(400, ss); while (ss > ssLo - 2 && wrapText(x, sub, sw2).length > (tight ? 2 : 3)) font(400, --ss); x.fillStyle = "#000000"; evenLines(x, sub, wide || icons || fm === "story" ? tw : spec.subW).forEach((l) => { right = Math.max(right, tx + x.measureText(l).width); x.fillText(l, tx, y + ss * 1.05); y += ss * 1.42; }); }
+      if (pts.length) {
+        const [px, py, pw, ph] = spec.pts, top = Math.max(py, y + 24), dot = spec.dot, min = Math.round(nums(spec.ptSize)[0] * 0.88); let fs = nums(spec.ptSize)[1]; font(500, fs); while (fs > min && pts.some((t) => x.measureText(t).width > pw - dot - 22)) font(500, --fs); const gap = Math.min((py + ph - top) / pts.length, dot * 1.9); if (gap < dot + 4) note = tooMuch;
+        pts.forEach((t, i) => { const cy = top + gap * (i + 0.5), cx = px + dot / 2; x.fillStyle = "#FFFFFF"; x.strokeStyle = col; x.lineWidth = 3; x.beginPath(); x.arc(cx, cy, dot / 2 - 2, 0, 7); x.fill(); x.stroke();
+          x.lineWidth = dot / 13; x.lineCap = x.lineJoin = "round"; x.beginPath(); x.moveTo(cx - dot * 0.19, cy + dot * 0.01); x.lineTo(cx - dot * 0.05, cy + dot * 0.15); x.lineTo(cx + dot * 0.2, cy - dot * 0.14); x.stroke();
+          font(500, fs); x.fillStyle = "#000000"; x.textBaseline = "middle"; const ls = evenLines(x, t, pw - dot - 22); if (ls.length > 2) note = tooMuch; ls.forEach((l) => { right = Math.max(right, px + dot + 22 + x.measureText(l).width); }); ls.forEach((l, m) => x.fillText(l, px + dot + 22, cy + (m - (ls.length - 1) / 2) * fs * 1.32)); x.textBaseline = "alphabetic"; });
+      }
+      if (icons) {
+        const [px, py, pw, ph] = spec.steps, [ix, iy, iw, ih] = icons, down = ih > iw, fs = Math.round(ss * 0.95), pad = 40, top = Math.max(py, y + 20), high = cta ? py + ph - top : (fm === "story" ? 1640 : spec.bar[1] + spec.bar[3]) - top;
+        x.fillStyle = "#F5F5F7"; const cut = steps.length > 1 ? icons.cut(steps.length) : null, n = steps.length, row = !(fm === "story" || fm === "portrait"), gapC = 24;
+        const card = (a, b, w, hh) => { x.fillStyle = "#F5F5F7"; x.beginPath(); x.roundRect(a, b, w, hh, 24); x.fill(); }, draw = (b, X0, Y0, k) => { x.globalCompositeOperation = "multiply"; x.drawImage(bmp, ...b, X0, Y0, b[2] * k, b[3] * k); x.globalCompositeOperation = "source-over"; }, words = (ls, X0, Y0, left) => { font(600, fs); x.fillStyle = "#000000"; x.textBaseline = "middle"; x.textAlign = left ? "left" : "center"; ls.forEach((l, m) => x.fillText(l, X0, Y0 + (m - (ls.length - 1) / 2) * fs * 1.3)); };
+        if (cut) {   // one card for each step: its number, its icon and its words
+          const cw = row ? (pw - gapC * (n - 1)) / n : pw, ch = row ? high : (high - gapC * (n - 1)) / n, mw = Math.max(...cut.map((b) => b[2])), mh = Math.max(...cut.map((b) => b[3])), ns = Math.round(fs * 1.25); font(600, fs);
+          const lines = steps.map((v) => evenLines(x, v, row ? cw - 36 : cw * 0.5)), room = row ? Math.max(...lines.map((l) => l.length)) * fs * 1.3 : 0, k = row ? Math.min((cw - 60) / mw, (ch - ns * 1.3 - room - 84) / mh) : Math.min(cw * 0.27 / mw, (ch - 44) / mh);
+          cut.forEach((b, i) => { const X0 = px + (row ? i * (cw + gapC) : 0), Y0 = top + (row ? 0 : i * (ch + gapC)); card(X0, Y0, cw, ch); font(700, ns); x.fillStyle = col; x.textBaseline = "middle"; x.textAlign = "left"; x.fillText(String(i + 1), X0 + 28, row ? Y0 + 28 + ns / 2 : Y0 + ch / 2 + 3);
+            if (row) { const area = ch - ns * 1.3 - room - 84; draw(b, X0 + (cw - b[2] * k) / 2, Y0 + 28 + ns * 1.3 + (area - b[3] * k) / 2, k); words(lines[i], X0 + cw / 2, Y0 + ch - 28 - room / 2); }
+            else { const mid2 = X0 + 28 + ns * 1.6 + (cw * 0.27) / 2; draw(b, mid2 - b[2] * k / 2, Y0 + (ch - b[3] * k) / 2, k); words(lines[i], X0 + 28 + ns * 1.6 + cw * 0.27 + 44, Y0 + ch / 2, true); } });
+        } else {
+          font(600, fs); const lines = steps.map((v) => evenLines(x, v, down ? pw * 0.55 : pw / Math.max(1, n) - 36)), room = down || !n ? 0 : 36 + Math.max(...lines.map((l) => l.length)) * fs * 1.3;
+          const k = Math.min((pw - pad * 2) * (down && n ? 0.4 : 1) / iw, (high - pad * 2 - room) / ih), x0 = down && n ? px + pad : px + (pw - iw * k) / 2, y0 = top + (high - ih * k - room) / 2, mid = icons.mid(n || 1); card(px, top, pw, high); draw([ix, iy, iw, ih], x0, y0, k);
+          lines.forEach((ls, i) => { if (down) words(ls, x0 + iw * k + 50, y0 + ih * k * mid[i], true); else { font(600, fs); const half = Math.max(...ls.map((v) => x.measureText(v).width)) / 2; words(ls, Math.max(px + 16 + half, Math.min(px + pw - 16 - half, x0 + iw * k * mid[i])), y0 + ih * k + 36 + (fs + (ls.length - 1) * fs * 1.3) / 2); } });
+        }
+        x.textAlign = "left"; x.textBaseline = "alphabetic";
+      }
+      if (fin.next && spec.next) { const [cx, cy] = spec.next, rr = 36; x.fillStyle = col; x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.fill(); x.strokeStyle = "#FFFFFF"; x.lineWidth = 6; x.lineCap = x.lineJoin = "round"; x.beginPath(); x.moveTo(cx - 15, cy); x.lineTo(cx + 15, cy); x.moveTo(cx + 3, cy - 13); x.lineTo(cx + 15, cy); x.lineTo(cx + 3, cy + 13); x.stroke(); }
+      if (cta) {
+        const [bx, by, bw, bh] = spec.bar, solo = /@|www\.|https?:|\+91/i.test(cta), u = bh / 120, cy = by + bh * (solo ? 0.5 : 0.33), rr = (solo ? 32 : 24) * u; x.fillStyle = col; x.beginPath(); x.roundRect(bx, by, bw, bh, 24); x.fill();
+        let fs = Math.round(32 * u); font(600, fs); while (x.measureText(cta).width > bw - 110 * u - 32 && fs > 18) font(600, --fs); x.fillStyle = "#FFFFFF"; x.textBaseline = "middle"; x.fillText(cta, bx + 32, cy + 2);
+        const cx = bx + bw - 32 - rr; x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.fill(); x.strokeStyle = col; x.lineWidth = rr / 5; x.lineCap = x.lineJoin = "round"; x.beginPath(); x.moveTo(cx - rr * 0.42, cy); x.lineTo(cx + rr * 0.42, cy); x.moveTo(cx + rr * 0.08, cy - rr * 0.36); x.lineTo(cx + rr * 0.42, cy); x.lineTo(cx + rr * 0.08, cy + rr * 0.36); x.stroke();
+        if (!solo) { x.fillRect(bx + 32, by + bh * 0.6, bw - 64, 1); font(400, Math.round(25 * u)); x.fillText(BRAND.contact.email, bx + 32, by + bh * 0.79); x.textAlign = "right"; x.fillText(BRAND.contact.phone, bx + bw - 32, by + bh * 0.79); x.textAlign = "left"; }
+        x.textBaseline = "alphabetic";
+      }
+      x.globalCompositeOperation = "destination-over"; if (bmp && !icons) photo(); x.fillStyle = "#FFFFFF"; x.fillRect(0, 0, W, H); x.globalCompositeOperation = "source-over";
     }
     x.drawImage(await loadImg(svgUri(TEMPLATES[fm].replace("<svg ", `<svg width="${W}" height="${H}" `))), 0, 0, W, H);
     const blob = await new Promise((res, rej) => c.toBlob((b) => b ? res(b) : rej(new Error("Couldn't make the picture. Try again.")), "image/png"));
-    return { blob, note, name: PL_TPL_PNG[fm][0].replace("Recykal_", "Recykal_Finished_") };
+    return { blob, note, name: PL_TPL_PNG[fm][0].replace("Recykal_", "Recykal_Finished_").replace(".png", (fin.page ? "_" + fin.page : "") + ".png") };
   }
   const HTML_EXTRA = `
     /* ---------- Content added from the Prompt library ---------- */
-    .content h2 { font-size: 18pt; font-weight: 500; line-height: 1.35; margin: 9mm 0 3mm; }
+    .content .page-title strong { color: var(--tone); }
+    .content .lead { font-size: 14pt; line-height: 1.6; margin: 0 0 7mm; padding-top: 4mm; position: relative; } .content .lead::before { content: ""; position: absolute; top: 0; left: 0; width: 22mm; height: 3px; background: var(--tone); }
+    .content h2 { font-size: 18pt; font-weight: 600; line-height: 1.35; margin: 9mm 0 3mm; color: var(--tone); }
+    .content blockquote { background: #F5F5F7; border-left: 5px solid var(--tone); border-radius: 0 10px 10px 0; margin: 0 0 7mm; padding: 5mm 6mm; font-size: 13pt; font-weight: 500; line-height: 1.6; } .content blockquote p { margin: 0; font-size: inherit; }
+    .content li::marker { color: var(--tone); font-weight: 600; }
     .content h3 { font-size: 12pt; font-weight: 500; line-height: 1.5; margin: 6mm 0 2mm; }
     .content p, .content li { font-size: 12pt; line-height: 1.75; }
     .content p { margin: 0 0 4mm; } .content ul, .content ol { margin: 0 0 5mm; padding-left: 7mm; }
-    .content a { color: #005DFF; } .content a.button { display: inline-block; background: #005DFF; color: #FFFFFF; font-weight: 600; text-decoration: none; padding: 12px 24px; border-radius: 6px; margin: 2mm 0; }
-    .content table { width: 100%; border-collapse: collapse; margin: 0 0 6mm; font-size: 11pt; } .content th, .content td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid #D9D9D9; } .content th { font-weight: 600; }
+    .content a { color: #005DFF; } .content a.button { display: inline-block; background: var(--tone); color: #FFFFFF; font-weight: 600; text-decoration: none; padding: 12px 24px; border-radius: 6px; margin: 2mm 0; }
+    .content table { width: 100%; border-collapse: collapse; margin: 0 0 6mm; font-size: 11pt; } .content th, .content td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid #D9D9D9; } .content th { font-weight: 600; background: #F5F5F7; border-bottom: 2px solid var(--tone); }
     .content img { display: block; width: 100%; height: auto; margin: 0 0 7mm; }
     @media print { .page { height: auto !important; min-height: 297mm !important; } }
 `;
   /** Our HTML template with the AI tool's content in it. Anything that isn't plain content (styles, scripts, pictures, headers, footers) is left out. */
-  function finishHtml(raw, photo, alt) {
+  function finishHtml(raw, photo, alt, colour) {
     const code = (String(raw).match(/```[a-z]*\s*\n([\s\S]*?)```/i) || [0, raw])[1]; const doc = new DOMParser().parseFromString(code, "text/html");
     const from = doc.querySelector("section.content") || doc.body; from.querySelectorAll("script,style,iframe,object,embed,link,meta,base,noscript,template,svg,img,picture,video,audio,canvas,form,input,select,textarea,header,footer,nav,title").forEach((e) => e.remove());
-    const OK = /^(H1|H2|H3|P|UL|OL|LI|TABLE|THEAD|TBODY|TR|TH|TD|STRONG|B|EM|I|A|BR)$/; let first = null;
+    const OK = /^(H1|H2|H3|P|UL|OL|LI|TABLE|THEAD|TBODY|TR|TH|TD|STRONG|B|EM|I|A|BR|BLOCKQUOTE)$/; let first = null;
     [...from.querySelectorAll("*")].forEach((e) => {
       const button = e.tagName === "BUTTON" || (e.tagName === "A" && /\b(button|btn|cta)\b/i.test(e.className)); if (e.tagName === "BUTTON") { const a = doc.createElement("a"); a.append(...e.childNodes); a.setAttribute("href", "https://www.recykal.com"); e.replaceWith(a); e = a; }
       if (!OK.test(e.tagName)) { if (/^(H4|H5|H6)$/.test(e.tagName)) { const n = doc.createElement("h3"); n.append(...e.childNodes); e.replaceWith(n); } else e.replaceWith(...e.childNodes); return; }
@@ -2029,9 +2074,11 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     });
     if (!first || !first.textContent.trim()) throw new Error("We couldn't find a title in that. Copy the whole code block from the AI tool, from <h1> to the end.");
     if (!first.querySelector("strong,b")) { const w = first.textContent.trim().split(/\s+/), s2 = doc.createElement("strong"); s2.textContent = w.shift(); first.textContent = w.length ? " " + w.join(" ") : ""; first.prepend(s2); }
-    if (photo) { const im = doc.createElement("img"); im.setAttribute("src", photo); im.setAttribute("alt", alt || first.textContent.trim()); first.after(im); }
+    [...from.querySelectorAll("p,li")].forEach((e) => { if (/^\W*(before (you )?(publish|send)|note( to (you|self|editor))?\s*:|remember to (change|replace)|(please )?(replace|change|update) the (button |placeholder )?link)/i.test(e.textContent)) e.remove(); });   // the AI tool's notes to us are not part of the page
+    const lead = first.nextElementSibling; if (lead && lead.tagName === "P" && !lead.querySelector(".button")) lead.className = "lead";
+    if (photo) { const im = doc.createElement("img"); im.setAttribute("src", photo); im.setAttribute("alt", alt || first.textContent.trim()); (lead && lead.className === "lead" ? lead : first).after(im); }
     const t = doc.createElement("i"); t.textContent = first.textContent.replace(/\s+/g, " ").trim();
-    return HTML_TEMPLATE.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${t.innerHTML}</title>`).replace("</style>", () => HTML_EXTRA + "  </style>")
+    return HTML_TEMPLATE.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${t.innerHTML}</title>`).replace("</style>", () => "\n    :root { --tone: " + (colour || "#005DFF") + "; }" + HTML_EXTRA + "  </style>")
       .replace(/<!-- Content: ONE headline \+ ONE paragraph -->\s*/, "").replace(/<section class="content">[\s\S]*?<\/section>/, () => `<section class="content">\n${from.innerHTML.trim()}\n    </section>`);
   }
   /** A photo made small enough to sit inside an HTML file. */
@@ -2040,13 +2087,25 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     const f = new File([blob], name, { type: blob.type }); const q = S.qc; if (q.upload && q.upload.preview) URL.revokeObjectURL(q.upload.preview);
     Object.assign(q, { format: fm, formatChosen: true, formatNote: "", checks: {}, mode: "upload", link: "", fileErr: "", fileReport: null, upload: { file: f, name, size: f.size, type: f.type, preview: /^image\//.test(f.type) ? URL.createObjectURL(f) : null } }); go("qc");
   }
-  function finishCard(fm, get, icons) {
-    const html = fm === "html", mode = html ? "html" : get === "design" ? "stamp" : "make", fin = S.pl.fin = S.pl.fin && S.pl.fin.mode === mode ? S.pl.fin : { mode };
+  /** The words an AI tool wrote in our form (“Headline: …”), as one object for each page. Null if it isn't in that form. */
+  function readKit(raw) {
+    const KEY = { headline: "head", "in colour": "hi", "in color": "hi", sentence: "sub", points: "pts", steps: "steps", "next step": "cta" }, pages = [{}]; let cur = pages[0], key = "";
+    String(raw || "").split(/\n/).forEach((l) => {
+      const t = l.replace(/[*_`#]/g, "").trim(); if (!t) return;
+      if (/^page \d+\b/i.test(t)) { if (Object.keys(cur).length) pages.push(cur = {}); key = ""; return; }
+      const m = t.match(/^[-•]?\s*(headline|in colou?r|sentence|points|steps|next step)\s*:\s*(.*)$/i); if (m) { key = KEY[m[1].toLowerCase()]; if (key === "head" && cur.head) pages.push(cur = {}); cur[key] = m[2].trim(); return; }
+      if (key === "pts" || key === "steps") { if (/^([-•]|\d+[.)])\s*/.test(t)) cur[key] = [cur[key], t.replace(/^([-•]|\d+[.)])\s*/, "")].filter(Boolean).join("|"); else key = ""; } else if (key && !cur[key] && t.length < (key === "sub" ? 160 : 90) && !/^(photo|picture|image)\b|there.s not enough/i.test(t)) cur[key] = t;
+    });
+    const list = pages.filter((p) => p.head); list.forEach((p) => { ["pts", "steps"].forEach((k) => { if (p[k]) p[k] = p[k].split(/\s*\|\s*/).map((v) => v.replace(/[.]$/, "").trim()).filter(Boolean).join("\n"); }); });
+    return list.length ? list : null;
+  }
+  function finishCard(fm, get, icons, colour, many) {
+    const html = fm === "html", mode = html ? "html" : get === "design" ? "stamp" : "make", fin = S.pl.fin = S.pl.fin && S.pl.fin.mode === mode ? S.pl.fin : { mode }; fin.colour = colour; const make = mode === "make"; if (make) { fin.all = fin.all || [{}]; if (!many) { fin.all.length = 1; } fin.at = Math.min(fin.at || 0, fin.all.length - 1); } const cur = () => make ? fin.all[fin.at] : fin;
     const out = h("div", { class: "pl-out", "aria-live": "polite" }); let turn = 0, tmr, url = null;
     const show = async () => {
-      const mine = ++turn; if (html ? !(fin.code || "").trim() : mode === "stamp" ? !fin.file : !fin.file && !(fin.head || "").trim()) { out.replaceChildren(); return; }
+      const mine = ++turn; if (html ? !(fin.code || "").trim() : mode === "stamp" ? !fin.file : !cur().file && !(cur().head || "").trim()) { out.replaceChildren(); return; }
       if (!out.firstChild) out.append(h("p", { class: "small", text: "Getting it ready…" }));
-      let r; try { r = html ? { blob: new Blob([finishHtml(fin.code, fin.photo)], { type: "text/html" }), note: "", name: "Recykal_Page.html" } : await finishDesign(fm, mode, fin); } catch (e) { if (mine === turn) out.replaceChildren(h("div", { class: "notice", text: e.message })); return; }
+      let r; try { r = html ? { blob: new Blob([finishHtml(fin.code, fin.photo, "", fin.colour)], { type: "text/html" }), note: "", name: "Recykal_Page.html" } : await finishDesign(fm, mode, make ? { ...cur(), colour: fin.colour, next: many && fin.at < fin.all.length - 1, page: many ? fin.at + 1 : 0 } : fin); } catch (e) { if (mine === turn) out.replaceChildren(h("div", { class: "notice", text: e.message })); return; }
       if (mine !== turn) return; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(r.blob);
       const text = html ? await r.blob.text() : ""; if (mine !== turn) return;
       const save = S.downloads && S.downloads !== blobDownloads ? h("button", { class: "btn btn-primary btn-sm", onclick: () => S.downloads.save({ filename: r.name, data: html ? text : r.blob }).catch(() => {}) }, "Download the finished file") : h("a", { class: "btn btn-primary btn-sm", href: url, download: r.name, role: "button" }, "Download the finished file");
@@ -2054,13 +2113,16 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
         h("div", { class: "actions" }, save, h("button", { class: "btn btn-ghost btn-sm", onclick: () => sendToQc(fm, r.blob, r.name) }, "Check it in Brand QC")));
     };
     const later = () => { clearTimeout(tmr); tmr = setTimeout(show, 350); };
-    const picker = (label, key) => { const inp = h("input", { type: "file", id: "pl-fin-" + key, hidden: true, accept: "image/png,image/jpeg,image/webp", onchange: async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; btn.textContent = f.name; if (html) { try { fin.photo = await photoData(f); } catch (x) { toast(x.message); return; } } fin.file = f; show(); } });
-      const btn = h("button", { type: "button", class: "btn btn-ghost btn-sm pl-file", onclick: () => inp.click() }, fin.file ? fin.file.name : label); return h("div", null, btn, inp); };
-    const text = (key, label, hint, big) => { const el = h(big ? "textarea" : "input", { class: "field-in", id: "pl-fin-" + key, placeholder: hint, maxlength: big ? "200000" : "160", style: big ? "min-height:110px" : null, spellcheck: html ? "false" : null }); el.value = fin[key] || ""; el.addEventListener("input", () => { fin[key] = el.value; later(); }); return h("div", { class: "field" }, h("label", { for: "pl-fin-" + key, text: label }), el); };
+    const picker = (label, key) => { const inp = h("input", { type: "file", id: "pl-fin-" + key, hidden: true, accept: "image/png,image/jpeg,image/webp", onchange: async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; btn.textContent = f.name; if (html) { try { fin.photo = await photoData(f); } catch (x) { toast(x.message); return; } } cur().file = f; if (make && !icons) render(); else show(); } });
+      const btn = h("button", { type: "button", class: "btn btn-ghost btn-sm pl-file", onclick: () => inp.click() }, cur().file ? cur().file.name : label); return h("div", null, btn, inp); };
+    const text = (key, label, hint, big) => { const el = h(big ? "textarea" : "input", { class: "field-in", id: "pl-fin-" + key, placeholder: hint, maxlength: big ? "200000" : "160", style: big ? "min-height:110px" : null, spellcheck: html ? "false" : null }); el.value = cur()[key] || ""; el.addEventListener("input", () => { cur()[key] = el.value; later(); }); return h("div", { class: "field" }, h("label", { for: "pl-fin-" + key, text: label }), el); };
+    const paste = () => { const el = h("textarea", { class: "field-in", id: "pl-fin-paste", placeholder: "Headline: …\nIn colour: …\nSentence: …", style: "min-height:96px", spellcheck: "false" }); el.addEventListener("input", () => { const got = readKit(el.value); if (!got) return; fin.all = (many ? got.slice(0, 10) : got.slice(0, 1)).map((p, i) => ({ ...p, file: (fin.all[i] || {}).file })); fin.at = 0; toast(many && got.length > 1 ? `Got the words for ${got.length} pages. Now add a photo to each one.` : "Got the words. Now add the " + (icons ? "icons." : "photo.")); render(); }); return h("div", { class: "field" }, h("label", { for: "pl-fin-paste", text: "Paste the AI tool's words here" }), el); };
+    const pages = () => h("div", { class: "field" }, h("label", { text: "Which page?" }), h("div", { class: "actions", role: "group", "aria-label": "Page" }, ...fin.all.map((p, i) => h("button", { type: "button", class: "btn btn-sm " + (i === fin.at ? "btn-primary" : "btn-ghost"), "aria-pressed": String(i === fin.at), onclick: () => { fin.at = i; render(); } }, String(i + 1))), fin.all.length < 10 ? h("button", { type: "button", class: "btn btn-sm btn-ghost", onclick: () => { fin.all.push({}); fin.at = fin.all.length - 1; render(); } }, "Add a page") : null));
+    const side = () => h("div", { class: "field" }, h("label", { text: "Where is the main thing in your photo?" }), h("div", { class: "actions", role: "group", "aria-label": "Main thing in the photo" }, ...[["left", "Left"], ["middle", "Middle"], ["right", "Right"]].map(([k, l]) => { const b = h("button", { type: "button", class: "btn btn-sm " + ((cur().keep || "right") === k ? "btn-primary" : "btn-ghost"), "aria-pressed": String((cur().keep || "right") === k), onclick: () => { cur().keep = k; render(); } }, l); return b; })), h("p", { class: "small", text: "Best: a photo with the main thing on the right and empty space on the left." }));
     show();
     return h("div", { class: "card pl-fin" }, h("h3", { style: "font-size:14.5px;font-weight:600", text: "Finish it here" }),
-      h("p", { class: "small", text: html ? "Paste what the AI tool gave you. We put it on our template, so the logo, colours and footer are always right." : mode === "stamp" ? "Is the logo missing or moved, or is the size wrong? Add the picture here. We put our exact template back on it, at the right size." : `Add your ${icons ? "icons" : "photo"} and your words. We put them on our template, in Poppins, at the right size.` }),
-      ...(html ? [text("code", "The AI tool's answer", "Paste the code here", true), picker("Add a photo (optional)", "photo")] : mode === "stamp" ? [picker("Choose the AI tool's picture", "file")] : [picker(icons ? "Choose your icons" : "Choose your photo", "file"), text("head", "Headline", "Up to " + BRAND_PROMPTS.spec[fm].words[0] + " words"), text("sub", "One short line (optional)", "Up to " + BRAND_PROMPTS.spec[fm].words[1] + " words"), ...(icons ? [text("steps", "Words for each step (optional)", "One step per line. For example:\nPay a small deposit\nReturn the empty bottle\nGet your deposit back", true)] : [])]), out);
+      h("p", { class: "small", text: html ? "Paste what the AI tool gave you. We put it on our template, so the logo, colours and footer are always right." : mode === "stamp" ? "Is the logo missing or moved, or is the size wrong? Add the picture here. We put our exact template back on it, at the right size." : `Paste the words, then add the ${icons ? "icons" : "photo"}. We build the design for you on our template, with the right sizes, colours and contact details.` }),
+      ...(html ? [text("code", "The AI tool's answer", "Paste the code here", true), picker("Add a photo (optional)", "photo")] : mode === "stamp" ? [picker("Choose the AI tool's picture", "file")] : [paste(), many ? pages() : null, picker(icons ? "Choose your icons" : "Choose your photo", "file"), !icons && cur().file ? side() : null, text("head", "Headline", "Up to " + BRAND_PROMPTS.spec[fm].words[0] + " words"), text("hi", "Headline words to show in colour (optional)", "Two to four words from your headline"), text("sub", "One short sentence (optional)", "Up to " + BRAND_PROMPTS.spec[fm].words[1] + " words"), ...(icons ? [text("steps", "Words for each step (optional)", "One step per line. For example:\nPay a small deposit\nReturn the empty bottle\nGet your deposit back", true)] : [text("pts", "Two or three points (optional)", "One point per line, up to 4 words each", true)]), text("cta", "What should people do next? (optional)", "e.g. Talk to us about your returns")]), out);
   }
   function plTemplateBtn(fm) {
     if (fm === "slide" || fm === "document") return h("a", { class: "btn btn-primary btn-sm", href: BRAND_FILES[fm === "slide" ? 2 : 1][1], target: "_blank", rel: "noopener" }, fm === "slide" ? "Open the deck template ↗" : "Open the document template ↗");
@@ -2076,7 +2138,9 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
   function viewPrompts() {
     const p = S.pl, fm = p.format, uses = BRAND_PROMPTS.USES[fm], use = uses.find((u) => u.id === p.use) || uses[0]; p.use = use.id;
     const social = !!PL_TPL_PNG[fm], name = FORMATS[fm].name;
-    const GETS = [["design", social ? "The full design" : fm === "slide" ? "The slides" : fm === "document" ? "The document" : "The page content"], ["picture", "Only a picture"], ["words", "Only the words"]];
+    if (p.getFor !== social) { p.getFor = social; p.get = social ? "picture" : "design"; }
+    const pic0 = BRAND_PROMPTS.picOf(use, p.f);
+    const GETS = social ? [["picture", pic0 === "own" ? "The words" : "Words and photo"], ["design", "The full design"], ["words", "Words and caption"]] : [["design", fm === "slide" ? "The slides" : fm === "document" ? "The document" : "The page content"], ["picture", "Only a picture"], ["words", "Only the words"]];
     const text = h("textarea", { class: "field-in pl-text", id: "pl-text", readonly: true, spellcheck: "false", "aria-label": "Your prompt" });
     const refresh = () => { text.value = BRAND_PROMPTS.build({ format: fm, use: use.id, get: p.get, fields: p.f }); const s2 = $("#pl-scene"); if (s2) s2.placeholder = BRAND_PROMPTS.sceneOf({ use, product: p.f.product, fields: p.f }); };
     refresh();
@@ -2094,12 +2158,12 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     const step = (t, d, ...acts) => ({ t, d, acts });
     const steps = [
       p.get === "design" && !html ? step("Get our template", social ? "The logo" + (fm === "square" || fm === "portrait" ? ", website and black strip are" : " is") + " already in the right place." : `Open it, then choose File → Download → ${fm === "slide" ? "Microsoft PowerPoint (.pptx)" : "Microsoft Word (.docx)"}.${fm === "slide" ? " It is a big file. If your AI tool says it is too big, open it in PowerPoint and use Compress Pictures first." : ""}`, plTemplateBtn(fm)) : null,
-      step("Copy the prompt", "If something important is missing, the AI tool will ask you once.", copyBtn("btn-primary")),
+      step("Copy the prompt", "The more you fill in above, the better the result.", copyBtn("btn-primary")),
       p.get === "design" && html ? step("Paste it in your AI tool", "It writes the content. You don't need to attach anything.")
-        : p.get === "design" ? step("Paste it in your AI tool and attach the template", (use.fix ? "Attach your own file too. " : pic === "own" ? "Attach your photo too. " : "") + (social ? "ChatGPT, Gemini and Claude all let you attach files." : "Use one that can make files, such as ChatGPT, Gemini or Claude."))
-        : p.get === "picture" ? step(pic === "own" ? "Paste it in your AI picture tool and attach your photo" : "Paste it in your AI picture tool", "If you have a real Recykal photo, use that instead.") : step("Paste it in your AI tool", "Read what it writes, and check every name, date and number yourself."),
+        : p.get === "design" ? step("Paste it in your AI tool and attach the template", (use.fix ? "Attach your own file too. " : pic === "own" ? "Attach your photo too. " : "") + (social ? "This one takes 5 to 10 minutes and uses a lot of your AI tool's daily limit. “Words and photo” is quicker." : "Use one that can make files, such as ChatGPT, Gemini or Claude."))
+        : p.get === "picture" ? social ? step("Paste it in ChatGPT or Gemini", pic === "own" ? "It writes the words. You add your own photo." : `It writes the words, then makes the ${pic === "steps" ? "icons" : "photo"}. A quick chat is enough: you don't need a paid or “thinking” mode.${pic === "steps" ? "" : " If you have a real Recykal photo, use that instead."}`) : step(pic === "own" ? "Paste it in your AI picture tool and attach your photo" : "Paste it in your AI picture tool", "If you have a real Recykal photo, use that instead.") : step("Paste it in your AI tool", "Read what it writes, and check every name, date and number yourself."),
       p.get === "design" && html ? step("Put it on our template", "Paste the answer in “Finish it here” below, then download the page and check it in Brand QC.")
-        : social && p.get === "picture" ? step("Put it on our template", "Use “Finish it here” below. Then check it in Brand QC.")
+        : social && p.get === "picture" ? step("Finish it here", "Paste the words and add the " + (pic === "steps" ? "icons" : "photo") + " below. We build the design for you. Then check it in Brand QC.")
         : social && p.get === "design" ? step("Check it in Brand QC", "It tells you what to fix before you share it. If the logo is missing or moved, use “Finish it here” below.", h("button", { class: "btn btn-ghost btn-sm", onclick: () => { S.qc.format = fm; S.qc.formatChosen = true; S.qc.checks = {}; S.qc.fileReport = null; go("qc"); } }, "Open Brand QC"))
         : p.get === "picture" ? step("Add the picture to your file", "Keep it away from the logo, and don't stretch it.")
         : p.get === "design" ? step("Check it in Brand QC", "It tells you what to fix before you share it.", h("button", { class: "btn btn-ghost btn-sm", onclick: () => { S.qc.format = fm; S.qc.formatChosen = true; S.qc.checks = {}; S.qc.fileReport = null; go("qc"); } }, "Open Brand QC")) : null,
@@ -2119,11 +2183,11 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
             h("div", { class: "pl-ideas", role: "group", "aria-label": "Idea" }, uses.map((u) => h("button", { type: "button", class: "pl-idea", "aria-pressed": String(u.id === use.id), onclick: () => { p.use = u.id; delete p.f.length; delete p.f.pic; render(); } }, h("b", { text: u.name }), h("span", { text: u.desc }))))),
           h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", { text: "3. Fill in what you know" }), h("span", { class: "sub", text: "Optional" })),
             use.fields && !use.keepTopic ? null : field("topic", "What is it about?", "One line is enough"),
-            ...pairs((p.get === "picture" ? (use.fields || []).slice(0, use.keepTopic ? 0 : 1) : use.fields || []).map(([k, l, hint, o]) => [o && (o.big || o.opts), o && o.opts ? select(k, l, o.opts) : field(k, l, hint, o && o.big)])),
-            p.get === "design" && !html ? select("pic", "What kind of picture?", [["photo", "Realistic photo"], ["own", "A real photo I have"], ["steps", "Simple icons that show steps"]], pic, true) : null,
+            ...pairs((p.get === "picture" && !social ? (use.fields || []).slice(0, use.keepTopic ? 0 : 1) : use.fields || []).map(([k, l, hint, o]) => [o && (o.big || o.opts), o && o.opts ? select(k, l, o.opts) : field(k, l, hint, o && o.big)])),
+            (p.get === "design" || social && p.get === "picture") && !html ? select("pic", "What kind of picture?", [["photo", "Realistic photo"], ["own", "A real photo I have"], ["steps", "Simple icons that show steps"]], pic, true) : null,
             p.get !== "words" && pic === "photo" && !(html && p.get === "design") ? field("scene", "What should the photo show?", BRAND_PROMPTS.sceneOf({ use, product: p.f.product, fields: p.f }), true) : null,
-            p.get === "picture" && pic !== "steps" ? null : field("details", use.fields && !use.keepTopic ? "Anything else?" : "Details", use.ask, true),
-            p.get === "picture" ? null : h("div", { class: "pl-two" }, field("audience", "Who is it for?", "For example: brand managers"), field("cta", "What should they do next?", "For example: write to us")),
+            p.get === "picture" && !social && pic !== "steps" ? null : field("details", use.fields && !use.keepTopic ? "Anything else?" : "Details", use.ask, true),
+            p.get === "picture" && !social ? null : h("div", { class: "pl-two" }, field("audience", "Who is it for?", "For example: brand managers"), field("cta", "What should they do next?", "For example: write to us")),
             h("div", { class: "pl-two" }, select("product", "Is it about one product?", [["", "No, Recykal in general"]].concat(BRAND.products.map((x) => [x.name, x.name])), "", true),
               countOpts && p.get !== "picture" ? select("length", fm === "slide" ? "How many slides?" : "How many pages?", countOpts) : null))),
         h("div", { class: "pl-col" },
@@ -2133,7 +2197,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
           h("div", { class: "card" }, h("h3", { style: "font-size:14.5px;font-weight:600", text: "How to use it" }),
             h("ol", { class: "pl-steps" }, steps.map((x, i) => h("li", null, h("span", { class: "n", "aria-hidden": "true", text: i + 1 }), h("div", null, h("b", { text: x.t }), h("p", { text: x.d }), x.acts.length ? h("div", { class: "actions" }, ...x.acts) : null)))),
             h("div", { class: "notice" }, tip.map((t) => h("div", { text: t })))),
-          (social && p.get !== "words") || (html && p.get === "design") ? finishCard(fm, p.get, pic === "steps") : null)),
+          (social && p.get !== "words") || (html && p.get === "design") ? finishCard(fm, p.get, pic === "steps", BRAND_PROMPTS.tone(p.f.product), !!use.many) : null)),
     ];
   }
 
