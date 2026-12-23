@@ -184,14 +184,27 @@ const BRAND_PROMPTS = (() => {
   /** The few words that say what this piece is about: the topic, or the idea's main field (event name, role, person, news, day). */
   const subject = (use, f) => clean(f.topic && (!use.fields || use.keepTopic) ? f.topic : use.fields ? f[use.id === "number" ? "nuOwn" : use.fields[0][0]] || (use.id === "number" ? f.nuFact : "") : "");
   /** What the person typed, and at most one short set of questions about the few things a design can't do without. */
+  /** Pieces that are built on the person's own facts ask for those facts. Every other piece asks for a topic, or offers three. [what it's about, the facts, true = ask for the facts even when the topic is filled in] */
+  const NEED = {
+    proposal: ["What are we proposing, and to which client?", "What is included, and by when?"],
+    review: ["Which project or month is this about?", "What were the results, the problems and the next steps?", true],
+    report: ["What is the report about?", "What did you find? Give me the main numbers and where they come from.", true],
+    case: ["Which client or city is it about?", "What was the problem, what did we do, and what changed?", true],
+    letter: ["Who is the letter to?", "Why are you writing, and what do you need from them?"],
+    guide: ["Which process is it?", "What are the steps, in your own words?"],
+    one: ["What is the one point of this slide?", "Which text or numbers should it show?"],
+    newsletter: ["Which updates should it have? Send me the links too."],
+    notice: ["What is the news, and from when?", "What should people do?"],
+  };
   function brief(use, f, pr, format) {
-    const have = [], missing = [];
-    shown(use).forEach(([k, label, , o]) => { const v = k === "nuFact" && clean(f.nuOwn) ? "" : clean(f[k]); if (v) have.push(`${label.replace(/\?$/, "")}: ${v}`); else if (o && o.must) missing.push(k === "topic" ? "What is it about? If I'm not sure, suggest three topics and let me pick one." : /\?$/.test(label) ? label : label + "?"); });
+    const have = [], missing = [], need = NEED[use.id];
+    shown(use).forEach(([k, label, , o]) => { const v = k === "nuFact" && clean(f.nuOwn) ? "" : clean(f[k]); if (v) have.push(`${label.replace(/\?$/, "")}: ${v}`); else if (o && o.must && !(use.fix && k === "topic")) missing.push(k === "topic" ? need ? need[0] : "What is it about? If I'm not sure, suggest three topics and let me pick one." : /\?$/.test(label) ? label : label + "?"); });
+    if (need && need[1] && !clean(f.details) && (need[2] || missing.length)) missing.push(need[1]);
     if (use.id === "number" && !clean(f.nuFact) && !clean(f.nuOwn)) have.push("Number: pick the one from the approved numbers below that is easiest for a newcomer to understand.");
     [["Details", f.details], ["Who it is for", f.audience], [format === "slide" || format === "document" ? "What they should do next" : "What people should do next", f.cta]].forEach(([k, v]) => { if (clean(v)) have.push(`${k}: ${clean(v)}`); });
     if (!clean(f.audience) && SOCIAL.includes(format)) have.push("Who it is for: anyone who has never heard of Recykal.");
     const out = [`Goal: ${use.goal}`]; if (pr) out.push(`Product: ${pr.name}. ${PRODUCT_INFO[pr.name] ? PRODUCT_INFO[pr.name].what : ""}`.trim());
-    return { text: block("The brief", out.concat(have)), ask: missing.length ? "Before you start, ask me only this, in one message:\n" + missing.map((q, i) => `${i + 1}. ${q}`).join("\n") + (use.fields ? "\nIf I don't have one of these yet, leave that line out and carry on." : "") : "" };
+    return { text: block("The brief", out.concat(have)), ask: missing.length ? "Before you start, ask me only this, in one message:\n" + missing.map((q, i) => `${i + 1}. ${q}`).join("\n") + (use.fields || (need && missing.length) ? "\nIf I don't have one of these yet, leave that line out and carry on." : "") : use.fix ? "If my own file isn't attached, ask me for it before you start." : "" };
   }
   const INTRO = "You are helping Recykal, an Indian technology company that works on waste and recycling. I am not a designer, so make the design choices for me and give me a finished result. Follow every rule below.";
   const decide = (what) => block("What you decide, and what you don't", [`You decide: ${what || "the headline, the short lines, the photo and the order"}. Don't ask me about these.`, "Never make up names, quotes, dates, places, prices, clients, awards or numbers. Use only what I gave you and the approved numbers above.", "If something is missing, leave it out, finish the work, and tell me at the end."]);
@@ -252,13 +265,20 @@ const BRAND_PROMPTS = (() => {
   }
 
   /** Where the steps go on each page size, so the icons are big and the page isn't left half empty. */
-  const STEP_AREA = {
-    square: { box: [50, 480, 980, 330], row: true, icon: 130 }, portrait: { box: [50, 520, 980, 540], row: false, icon: 120 },
-    story: { box: [100, 700, 880, 740], row: false, icon: 180 }, landscape: { box: [60, 570, 1800, 280], row: true, icon: 120 },
+  const STEP_AREA = {   // the page's own builder uses these boxes; the full-design prompt uses ROOM below
+    square: { box: [50, 440, 980, 370], row: true, icon: 150 }, portrait: { box: [50, 470, 980, 590], row: false, icon: 130 },
+    story: { box: [100, 700, 880, 740], row: false, icon: 180 }, landscape: { box: [60, 500, 1800, 350], row: true, icon: 180 },
   };
   Object.keys(STEP_AREA).forEach((k) => { F[k].steps = STEP_AREA[k].box; });
+  /** For the full-design prompt: letter sizes, word limits and places that fit even with the longest text allowed. The page's own builder shrinks text by itself, so it doesn't need these. */
+  const ROOM = {
+    square: { head: "56 to 64 px", words: [7, 13], sub: "28 to 30 px", pts: [50, 555, 480, 256], steps: [50, 500, 980, 310] },
+    portrait: { head: "66 to 76 px", words: [7, 15], sub: "31 to 33 px", pts: [50, 640, 520, 420], steps: [50, 530, 980, 530] },
+    story: { head: "84 to 94 px", words: [5, 12], sub: "38 to 42 px", pts: [100, 740, 880, 280], steps: [100, 730, 880, 710] },
+    landscape: { head: "70 to 80 px", words: [6, 12], sub: "32 to 34 px", pts: [60, 660, 720, 210], steps: [60, 570, 1800, 280] },
+  };
   function stepLayout(format, bar) {
-    const a = STEP_AREA[format];
+    const a = { ...STEP_AREA[format], box: ROOM[format].steps, icon: { square: 120, portrait: 115, story: 170, landscape: 120 }[format] };
     return [`Then the steps, three or four of them. They fill this whole space: ${at(a.box)}.`,
       `Each step sits on its own card: light grey #F5F5F7, rounded corners, all the same size, ${a.row ? "side by side in one row" : "one below the other"}, with 24 px between them.`,
       a.row ? `On each card, from the top: the step number in Poppins Bold in the main colour, the icon, about ${a.icon} px high, and the words under it in Poppins Medium, centred.`
@@ -269,7 +289,7 @@ const BRAND_PROMPTS = (() => {
   const tone = (pr) => BRAND.leadColour(pr);
   const line = (a) => a.filter(Boolean);
   function designSocial(format, use, f, pr) {
-    const F0 = F[format], b = brief(use, f, pr, format), pic = picOf(use, f), px = F0.size.replace(/ \(.*/, ""), col = colourLabel(tone(pr)), steps = pic === "steps", many = use.many;
+    const F0 = { ...F[format], ...ROOM[format] }, b = brief(use, f, pr, format), pic = picOf(use, f), px = F0.size.replace(/ \(.*/, ""), col = colourLabel(tone(pr)), steps = pic === "steps", many = use.many;
     const footer = format === "square" || format === "portrait", person = use.id === "people", pts = steps || person ? null : use.pts, bar = many ? "what to do next" : use.bar, wide = !pts && !steps && !person && footer;
     const box = wide ? F0.wide : pts && F0.low ? F0.low : F0.photo, fade = wide ? F0.wideFade : F0.fade;
     const fadeText = line([fade[0] ? `its left edge fades softly into white over ${fade[0]} px` : null, fade[1] ? `its top edge fades softly into white over ${fade[1]} px` : null, fade[2] ? `its bottom edge fades softly into white over ${fade[2]} px` : null]).join(", and ");
@@ -286,7 +306,7 @@ const BRAND_PROMPTS = (() => {
     const layout = line([`Keep all text and icons inside this space: ${F0.free}.`, `${person ? "" : use.id === "number" ? "First: " : ""}${head} It starts at ${F0.text[1]} px down, ${F0.text[0]} px from the left, and is up to ${person ? F0.subW : steps ? F0.steps[2] : F0.text[2]} px wide.`,
       "Under it, a short thin line in the same colour, 130 px wide and 4 px thick, lined up on the left. Leave 26 px free above it, below it and under the sentence.",
       person ? null : `Then one sentence in Poppins Regular, ${F0.sub}, up to ${F0.words[1]} words and up to ${steps ? F0.steps[2] : wide || format === "story" ? F0.text[2] : F0.subW} px wide.`,
-      steps ? null : person ? null : pts ? `Then ${pts} They sit one below the other, here: ${at(F0.pts)}, evenly spaced from the top, with no more than ${Math.round(F0.dot * 0.9)} px between two circles. Each has a circle ${F0.dot} px across, with a 3 px outline in the main colour. The outline icon in it has the same colour and line thickness, and fills two thirds of the circle. The words go to its right in Poppins Medium, ${F0.ptSize}, on one or two lines. If an icon isn't clean, use the number 1, 2 or 3 instead.` : null,
+      steps ? null : person ? null : pts ? `Then ${pts} They sit one below the other, here: ${at(F0.pts)}, evenly spaced from the top, with no more than ${Math.round(F0.dot * 0.9)} px between two circles. Each has a circle ${F0.dot} px across, with a 3 px outline in the main colour. The outline icon in it has the same colour and line thickness, and fills two thirds of the circle. The words go to its right in Poppins Medium, ${F0.ptSize}, on one or two lines. If an icon isn't clean, ${use.id === "hiring" || use.id === "event" ? "draw it again" : "use the number 1, 2 or 3 instead"}.` : null,
       ...(steps && !many ? stepLayout(format, !!bar) : []),
       bar ? `${many ? "On the last page only: a" : "At the bottom, a"} bar with rounded corners, filled with the main colour, here: ${at(F0.bar)}. In it, in white: one short line in SemiBold saying ${bar}${use.solo ? "" : " (up to 7 words)"}.${use.solo ? "" : ` Under it, smaller: ${email} and ${phone}, side by side.`} At the right end, halfway up the bar, a white circle 64 px across with an arrow in the bar's colour. No text is above, under or near the circle. Leave 28 px or more between the text and the edges of the bar.${steps ? "" : " It sits on top of the photo, but never covers a face, a hand or the main thing."}` : null,
       many ? `On every page except the last: a circle 72 px across, filled with the main colour, with a white arrow pointing right in it. Its middle is ${F0.next[0]} px across and ${F0.next[1]} px down.` : null,
@@ -413,11 +433,11 @@ const BRAND_PROMPTS = (() => {
         "Use Word's own bullets, headings and tables, so I can edit them. No text boxes for normal text."])),
       use.id === "letter" ? null : block("Pictures", manyPictures(use, f, pr, "section")),
       use.id !== "letter" && qrOn(f, pr) ? block(QR_TITLE, qrRules("both").concat("Real photos I attach stay as they are.")) : null,
-      block("Text", ["Font: Poppins only, in black #000000.", single ? null : "Title on the cover: 45 pt Bold.", "Page titles: 22 pt, first word Bold and the rest Regular, as in “**About** Recykal”.", "Headings: 18 pt Medium. Small headings: 12 pt Medium.", "Body text: 12 pt Regular (10 to 15 pt is fine). Short paragraphs of up to 4 lines.", pr && ratio(tone(pr), "#FFFFFF") >= 4.5 ? `Links in ${colourLabel(tone(pr))}.` : pr ? `Links in ${colourLabel(tone(pr))}, Semi Bold.` : "Links in Bright Blue #005DFF.", "No underlined, outlined or shadowed text."].filter(Boolean)),
-      block("Colours", [use.id === "letter" ? "Text stays black." : "Body text stays black. Use the main colour only where I said, and in charts. The green and purple corner shapes are Recykal's own frame, so they stay as they are."].concat(use.id === "letter" ? colourRules(pr).slice(1) : colourRules(pr, "document", tone(pr)).slice(1))),
+      block("Text", ["Font: Poppins only, in black #000000.", single ? null : "Title on the cover: 45 pt Bold.", use.id === "letter" ? null : "Page titles: 22 pt, first word Bold and the rest Regular, as in “**About** Recykal”.", use.id === "letter" ? null : "Headings: 18 pt Medium. Small headings: 12 pt Medium.", "Body text: 12 pt Regular (10 to 15 pt is fine). Short paragraphs of up to 4 lines.", use.id === "letter" ? null : pr && ratio(tone(pr), "#FFFFFF") >= 4.5 ? `Links in ${colourLabel(tone(pr))}.` : pr ? `Links in ${colourLabel(tone(pr))}, Semi Bold.` : "Links in Bright Blue #005DFF.", "No underlined, outlined or shadowed text."].filter(Boolean)),
+      block("Colours", [use.id === "letter" ? "Text stays black." : "Body text stays black. Use the main colour only where I said, and in charts. The green and purple corner shapes are Recykal's own frame, so they stay as they are."].concat(use.id === "letter" ? ["No coloured text, boxes or backgrounds. The corner shapes on the template stay as they are."] : colourRules(pr, "document", tone(pr)).slice(1))),
       block("Wording", writing({}, "document", pr)),
       block("Numbers you may use", ["For numbers about Recykal, use only these, word for word."].concat(facts(pr, use))),
-      decide(),
+      decide(use.id === "letter" ? "the wording" : ""),
       block("Check before you give it to me", ["Turn every page into a picture and look at it. Nothing overlaps, runs off the page or is cut off.", "Each section says something specific: who does what, how, and what they get. No paragraph repeats another one.", "No sample text from the template is left."].concat(use.id !== "letter" && qrOn(f, pr) ? QR_CHECK : [], ["The footer is on every page and the year is " + YEAR + ".", "All text is in Poppins.", "The Word file (.docx) is attached to your answer, so I can download it."])),
     ];
   }
@@ -446,7 +466,7 @@ const BRAND_PROMPTS = (() => {
     return [`You are helping Recykal, an Indian technology company on a mission to change how people and businesses deal with waste. I am making ${F0.what}${many ? ", as a carousel of 5 to 7 pages" : ""}. I will put your words and ${steps ? "icons" : own ? "my own photo" : "photo"} on our template myself, so don't make a design. ${own ? "Give me the words only." : `Give me two things, in this order: the words, then ${many ? "the photos" : steps ? "one picture of the icons" : "one photo"}.`}`,
       b.ask, b.text, block("What this one should show", use.kitLook || use.look),
       block("The words", `Write them exactly in this form, with these labels, in plain text, and nothing before or after them:\n${form.join("\n")}` + (many ? "\nThen Page 2, Page 3 and so on, in the same form. Page 1 makes people want to swipe and has no points. Only the last page has a next step." : "")),
-      block("How to write", line(["Simple English that anyone can follow. Make it specific: who does what, and what they get.", "Use everyday words. Write “send waste to recyclers”, not “channelise waste”; “what you must do”, not “obligations”; “show”, not “demonstrate”; “follow the rules”, not “compliance”.", "Don't say the same thing twice. The points add something new, such as what to do or what to keep ready. They never repeat the sentence.", pr ? (pr.name === "dDRS" ? "Say what dDRS is once, like this: “dDRS, our digital Deposit Refund System (DRS)”." : pr.name === "EPR Platform" ? "Write “Extended Producer Responsibility (EPR)” once in full." : `Use the name “${pr.name}” once.`) : null]).concat(writing({}, format, pr).slice(1).filter((x) => !/^Write short forms|contact details/i.test(x)), "Never make up names, dates, places, prices, clients, awards or numbers. Leave out what I didn't give you.")),
+      block("How to write", line(["Simple English that anyone can follow. Make it specific: who does what, and what they get.", "Use everyday words. Write “send waste to recyclers”, not “channelise waste”; “what you must do”, not “obligations”; “show”, not “demonstrate”; “follow the rules”, not “compliance”.", person ? "Keep the person's words exactly as I gave them. The other rules here are for the rest of the text." : steps ? "Don't say the same thing twice. The steps never repeat the sentence." : pts ? "Don't say the same thing twice. The points add something new, such as what to do or what to keep ready. They never repeat the sentence." : "Don't say the same thing twice.", pr ? (pr.name === "dDRS" ? "Say what dDRS is once, like this: “dDRS, our digital Deposit Refund System (DRS)”." : pr.name === "EPR Platform" ? "Write “Extended Producer Responsibility (EPR)” once in full." : `Use the name “${pr.name}” once.`) : null]).concat(writing({}, format, pr).slice(1).filter((x) => !/^Write short forms|contact details/i.test(x)), "Never make up names, dates, places, prices, clients, awards or numbers. Leave out what I didn't give you.")),
       block("Numbers you may use", ["Use only these, word for word. Leave them out if they don't fit."].concat(facts(pr, use))),
       own ? null : steps ? block("The icons", [f.details || f.topic ? "One icon for each step above." : "One icon for each step.", ICON_LOOK[0], ICON_LOOK[2], STEP_AREA[format].row ? "Side by side in one row, with a thin plain arrow between them." : "One below the other in a single column, with a short plain arrow pointing down between them.", depositSteps(use, f, pr), `In ${colourLabel(tone(pr))}, on plain white, as large as fits. No words, shadows or background shapes. Hands look natural, with five fingers.`].filter(Boolean))
         : block(many ? "The photos" : "The photo", line([many ? `One photo for each page, showing what that page says. Make page 1 now, and the next one each time I write “next”. For example: ${showScene(use, f, pr)}` : `Show: ${showScene(use, f, pr)}`, `Shape: ${F0.pic}.`, `${F0.fade[0] ? "People and things are in the right two thirds. The left third is a plain, bright, empty background, because our words go there." : "Leave empty space at the top, because our words go there."} Keep people whole, away from the right edge, and keep faces, hands and the main thing out of the lowest part.`]).concat(photoLook(many ? "" : sceneOf(use, f, pr), qrOn(f, pr)), photoOut(qrOn(f, pr)))),
@@ -483,7 +503,7 @@ const BRAND_PROMPTS = (() => {
     const give = isSocial ? [`3 headlines to choose from, up to ${w[0]} words each`, `The other text for the ${format === "landscape" ? "banner" : "design"}, up to ${w[1]} words${use.many ? " a page, for 5 to 7 pages" : ""}`, "One short line that tells people what to do next"]
       .concat(format === "landscape" ? [] : ["A caption: the main point in the first line, then 2 or 3 short lines, up to 80 words", "3 to 5 hashtags, starting with #Recykal", "A one-line picture description for people who can't see it (alt text)"])
       : format === "slide" ? [use.one ? "The title, up to 8 words" : use.fix ? "A new title for each slide, up to 8 words" : `For each of about ${Number(f.length) || use.n} slides: a title of up to 8 words that says the point`, "Up to 5 bullets a slide, up to 10 words each", "One line on the photo to show, or the steps if it is a process", "What the speaker says, up to 60 words a slide"]
-      : format === "document" ? [use.fix ? "My text, rewritten section by section" : "The full text, section by section, with headings", "Short paragraphs of up to 4 lines, and lists where they help", "A table where there are dates, roles or numbers to compare"]
+      : format === "document" ? use.id === "letter" ? ["The full letter, ready to send, with no headings inside it", "Short paragraphs of up to 4 lines"] : [use.fix ? "My text, rewritten section by section" : "The full text, section by section, with headings", "Short paragraphs of up to 4 lines, and lists where they help", "A table where there are dates, roles or numbers to compare"]
       : ["A subject line of up to 8 words, if it is an email", "A title of up to 8 words", "The full text with short headings", "The words on the button, up to 3 words"];
     return [INTRO.replace("so make the design choices for me and give me a finished result.", "so give me finished words I can use as they are. Write the words only, no design."), b.ask, b.text,
       block("What to give me", give),

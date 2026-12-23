@@ -2010,17 +2010,17 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
         g.globalCompositeOperation = "destination-in"; [[0, 0, fl, 0], [0, 0, 0, ft], [0, ph, 0, ph - (fb || 0)]].forEach((v) => { if (v[0] === v[2] && v[1] === v[3]) return; const f = g.createLinearGradient(...v); f.addColorStop(0, "rgba(0,0,0,0)"); f.addColorStop(1, "#000"); g.fillStyle = f; g.fillRect(0, 0, pw, ph); });
         x.drawImage(o, px, py); if (k > 1.15 && !note) note = "This photo is small, so it may look soft. Use a bigger one if you can.";
       };
-      const [tx, ty] = spec.text, tw = icons ? spec.steps[2] : spec.text[2], [ssLo, ssHi] = nums(spec.sub); let ss = ssHi, y = ty; x.textBaseline = "alphabetic";
+      const [tx, ty] = spec.text, tw = icons ? spec.steps[2] : spec.text[2], flat = fm === "landscape" && !!icons /* a wide page is low: the headline and the sentence stay on one line, so the icons keep their size */, [ssLo, ssHi] = nums(spec.sub); let ss = ssHi, y = ty; x.textBaseline = "alphabetic";
       if (head) {
-        const [lo, hi] = nums(spec.head), most = fm === "landscape" && !pts.length && !icons ? 3 : 2; let hs = tight ? Math.round(lo * 0.9) : hi, hl;
-        for (;;) { font(700, hs); hl = wrapText(x, head, tw); if ((hl.length <= most && Math.max(...hl.map((l) => x.measureText(l).width)) <= tw) || hs <= lo * 0.7) break; hs -= 2; } if (hl.length > most) note = tooMuch;
+        const [lo, hi] = nums(spec.head), most = flat ? 1 : fm === "landscape" && !pts.length ? 3 : 2; let hs = tight ? Math.round(lo * 0.9) : hi, hl;
+        for (;;) { font(700, hs); hl = wrapText(x, head, tw); if ((hl.length <= most && Math.max(...hl.map((l) => x.measureText(l).width)) <= tw) || hs <= lo * 0.7) break; hs -= 2; } if (hl.length > (flat ? 2 : most)) note = tooMuch;
         hl = evenLines(x, head, tw);
         const bare = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}+.%]/gu, "").replace(/\.$/, ""), words = hl.join(" ").split(/\s+/), want = String(fin.hi || "").split(/\s+/).map(bare).filter(Boolean); let a = -1, n = want.length;   // which words are in colour
         if (n) a = words.findIndex((_, q) => want.every((w, z) => words[q + z] && bare(words[q + z]) === w)); if (a < 0 && words.length > 2) { n = Math.min(3, Math.floor(words.length / 2)); a = words.length - n; }
         let q = 0; hl.forEach((l) => { let lx = tx; l.split(/\s+/).forEach((w) => { x.fillStyle = a >= 0 && q >= a && q < a + n ? col : "#000000"; x.fillText(w, lx, y + hs * 0.95); lx += x.measureText(w + " ").width; q++; }); y += hs * 1.2; });
         y += 18; x.fillStyle = col; x.fillRect(tx, y, 130, 4); y += 24;
       }
-      if (sub) { const sw2 = wide || icons || fm === "story" ? tw : spec.subW; font(400, ss); while (ss > ssLo - 2 && wrapText(x, sub, sw2).length > (tight ? 2 : 3)) font(400, --ss); x.fillStyle = "#000000"; evenLines(x, sub, wide || icons || fm === "story" ? tw : spec.subW).forEach((l) => { right = Math.max(right, tx + x.measureText(l).width); x.fillText(l, tx, y + ss * 1.05); y += ss * 1.42; }); }
+      if (sub) { const sw2 = wide || icons || fm === "story" ? tw : spec.subW; font(400, ss); while (ss > ssLo - 2 && wrapText(x, sub, sw2).length > (flat ? 1 : tight ? 2 : 3)) font(400, --ss); x.fillStyle = "#000000"; evenLines(x, sub, wide || icons || fm === "story" ? tw : spec.subW).forEach((l) => { right = Math.max(right, tx + x.measureText(l).width); x.fillText(l, tx, y + ss * 1.05); y += ss * 1.42; }); }
       if (pts.length) {
         const [px, py, pw, ph] = spec.pts, top = Math.max(py, y + 24), dot = spec.dot, min = Math.round(nums(spec.ptSize)[0] * 0.88); let fs = nums(spec.ptSize)[1]; font(500, fs); while (fs > min && pts.some((t) => x.measureText(t).width > pw - dot - 22)) font(500, --fs); const gap = Math.min((py + ph - top) / pts.length, dot * 1.9); if (gap < dot + 4) note = tooMuch;
         pts.forEach((t, i) => { const cy = top + gap * (i + 0.5), cx = px + dot / 2; x.fillStyle = "#FFFFFF"; x.strokeStyle = col; x.lineWidth = 3; x.beginPath(); x.arc(cx, cy, dot / 2 - 2, 0, 7); x.fill(); x.stroke();
