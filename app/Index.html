@@ -2488,16 +2488,16 @@ const BRAND_PROMPTS = (() => {
   function qrRules(what, points) {
     const icons = what === "icons" || what === "both", photo = what !== "icons";
     return ["Every bottle, can, pouch, multi-layered plastic (MLP) packet and drink carton you show has one dummy QR code on it, without fail. Our deposit system needs it.",
-      photo ? "In a photo: a small, clean white square sticker with a black QR pattern, and a larger square in three of its corners. The sticker is only a third as wide as the pack, never larger. It lies flat on the pack and faces the camera. Nothing covers it. In a crate or a pile, all the packs at the front show theirs." : null,
+      photo ? "In a photo: a small, clean white square sticker with a black QR pattern, and a larger square in three of its corners. It is only a third as wide as the pack, never larger. Bring the pack closer if the code is hard to see. It lies flat, faces the camera, and nothing covers it. In a crate or a pile, all the packs at the front show theirs." : null,
       photo && what !== "one" ? "Say this in every request to the picture tool." : null,
       icons ? "On an icon: a small square with three little squares in its corners and a few dots, in the colour of the icon." : null,
       points ? "The icons in circles are too small for a code. Draw a hand, a coin, a shop or a QR code there, not a bottle, can or packet." : null,
       "Only a dummy: no words, numbers or logo on it, and no real website behind it.",
-      photo ? "If a code is missing, covered or smudged, make the picture again. If it still isn't clean, make a QR code with code that holds only the word SAMPLE, and place it on the pack at the right size and angle." : "If a code is missing, make the icons again."].filter(Boolean);
+      photo ? "If a code is missing, covered, smudged or wider than a third of the pack, make the picture again, but only once. If it still isn't right, make a QR code with code, holding only the word SAMPLE, and place it at the right size and angle." : "If a code is missing, make the icons again."].filter(Boolean);
   }
-  const QR_TITLE = "Dummy QR code on every pack", QR_CHECK = "Every bottle, can and packet you made shows its dummy QR code clearly.";
+  const QR_TITLE = "Dummy QR code on every pack", QR_CHECK = "Every bottle, can and packet you made shows its dummy QR code, in photos no wider than a third of the pack.";
   /** The scene in words, with the QR code in it from the start. */
-  const showScene = (use, f, pr) => { const t = stop(sceneOf(use, f, pr)); return t + (qrOn(f, pr) && PACKS.test(t) ? " Each bottle, can or packet has a small white sticker with a black dummy QR code, only a third as wide as the pack, facing the camera." : ""); };
+  const showScene = (use, f, pr) => { const t = stop(sceneOf(use, f, pr)); return t + (qrOn(f, pr) && PACKS.test(t) ? " Each bottle, can or packet has a small white dummy QR code sticker, only a third as wide as the pack, facing the camera." : ""); };
 
   /** The photo rules that fit this scene: a shopkeeper doesn't wear a safety vest, and a meeting table has no bottles on it. No scene: the rules for any photo. */
   function photoLook(scene, qr) {
@@ -2552,6 +2552,7 @@ const BRAND_PROMPTS = (() => {
   function designSocial(format, use, f, pr) {
     const F0 = { ...F[format], ...ROOM[format] }, b = brief(use, f, pr, format), pic = picOf(use, f), px = F0.size.replace(/ \(.*/, ""), col = colourLabel(tone(pr)), steps = pic === "steps", many = use.many;
     const footer = format === "square" || format === "portrait", person = use.id === "people", pts = steps || person ? null : use.pts, bar = many ? "what to do next" : use.bar, wide = !pts && !steps && !person && footer;
+    if (format === "landscape" && !pts && !steps && !person) Object.assign(F0, { head: "76 to 96 px", sub: "36 to 42 px", text: [60, bar ? 285 : 330, 820, 330] });   // no points to fill the page, so the words are larger and sit nearer the middle
     const box = wide ? F0.wide : pts && F0.low ? F0.low : F0.photo, fade = wide ? F0.wideFade : F0.fade;
     const fadeText = line([fade[0] ? `its left edge fades softly into white over ${fade[0]} px` : null, fade[1] ? `its top edge fades softly into white over ${fade[1]} px` : null, fade[2] ? `its bottom edge fades softly into white over ${fade[2]} px` : null]).join(", and ");
     const photoSpot = `${at(box)}${box[1] + box[3] >= Number(px.match(/× (\d+)/)[1]) ? ". It runs to the right and bottom edges" : ""}`;
@@ -2574,7 +2575,7 @@ const BRAND_PROMPTS = (() => {
       many ? "Page 1 has the headline, the sentence and the photo. The next pages make one point each: a headline, the sentence, two or three short points with icon circles, and the photo." : null,
       steps ? null : "The text sits on plain white on the left. No letter touches a person or a thing in the photo. If it does, move the photo to the right.",
       "Line everything up on the left with the logo, with the same gap between items. No big empty area, nothing squeezed together, and no borders or extra shapes.", "Place each line of a text by its baseline, always 1.35 × the letter size below the line before (1.15 × in the headline). Never place it by the height of its letters: that makes the gaps uneven.", "Draw circles, bars and lines 4 times larger and scale them down, so round edges are smooth."]);
-    const spot = pic === "own" ? null : `Leave room for the text: people and things are on the right, whole and not cut off${fade[0] ? ", and the left 40% is a plain, bright, empty background" : ""}${fade[1] ? ". Leave some empty space above their heads" : ""}${bar && !many ? ". Faces, hands and the main thing are in the upper two thirds, because the bar covers the rest" : ""}. Shape: ${F0.pic}.`;
+    const spot = pic === "own" ? null : `Leave room for the text: people and things are on the right, whole and not cut off${fade[0] ? ", and the left 40% is a plain, bright, empty background" : ""}${fade[1] ? ". Leave some empty space above their heads" : ""}${format === "landscape" ? ". The main thing is large and fills the middle of the photo, with no big empty floor or sky" : bar && !many ? ". Faces, hands and the main thing are in the upper two thirds, because the bar covers the rest" : ""}. Shape: ${F0.pic}.`;
     return [INTRO, b.ask,
       block("What to make", `${cap1(F0.what)}${many ? ": a carousel of 5 to 7 pages, one file per page" : ""}, exactly ${F0.size}. Give me ${many ? "each page as a" : "a"} PNG at that exact size.${many ? " Also give me all the pages in one ZIP file, numbered in order." : ""}`),
       b.text, block("What this one should show", use.look),
@@ -2780,7 +2781,7 @@ const BRAND_PROMPTS = (() => {
   /** ChatGPT turns a pasted text of 10,000 characters or more into a file, and leaves the message box empty.
    *  So a prompt stays under that: the lines here say again what another line already says, and go first. */
   const PASTE_LIMIT = 9900;
-  const SAID_TWICE = [/^- The thing the words are about is easy to see/, /^- Every word is easy to read, and none/, /^- Leave a clear gap under the title/, /^- Everything has its true size and shape/, /^- The photo keeps its own natural colours/, /^- The picture looks like a real photo, and nothing/, /^- Each pile or bale holds one kind/, /^- The slides you kept look the same/, /^- Every word is spelled correctly/, /^- Be specific: who does what/, /^- At least 8 out of 10 pictures/, /^- The text sits on plain white/];
+  const SAID_TWICE = [/^- The thing the words are about is easy to see/, /^- Every word is easy to read, and none/, /^- Leave a clear gap under the title/, /^- Everything has its true size and shape/, /^- The photo keeps its own natural colours/, /^- The picture looks like a real photo, and nothing/, /^- Each pile or bale holds one kind/, /^- The slides you kept look the same/, /^- Every word is spelled correctly/, /^- Be specific: who does what/, /^- At least 8 out of 10 pictures/, /^- The text sits on plain white/, /^- Line everything up on the left with the logo/, /^- If this doesn't fit the brief/];
   function fit(text) {
     for (const re of SAID_TWICE) { if (text.length <= PASTE_LIMIT) break; text = text.split("\n").filter((l) => !re.test(l)).join("\n"); }
     return text;
