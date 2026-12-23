@@ -2093,7 +2093,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     const pic = BRAND_PROMPTS.picOf(use, p.f), html = fm === "html";
     const step = (t, d, ...acts) => ({ t, d, acts });
     const steps = [
-      p.get === "design" && !html ? step("Get our template", social ? "The logo" + (fm === "square" || fm === "portrait" ? ", website and black strip are" : " is") + " already in the right place." : `Open it, then choose File → Download → ${fm === "slide" ? "Microsoft PowerPoint (.pptx)" : "Microsoft Word (.docx)"}.`, plTemplateBtn(fm)) : null,
+      p.get === "design" && !html ? step("Get our template", social ? "The logo" + (fm === "square" || fm === "portrait" ? ", website and black strip are" : " is") + " already in the right place." : `Open it, then choose File → Download → ${fm === "slide" ? "Microsoft PowerPoint (.pptx)" : "Microsoft Word (.docx)"}.${fm === "slide" ? " It is a big file. If your AI tool says it is too big, open it in PowerPoint and use Compress Pictures first." : ""}`, plTemplateBtn(fm)) : null,
       step("Copy the prompt", "If something important is missing, the AI tool will ask you once.", copyBtn("btn-primary")),
       p.get === "design" && html ? step("Paste it in your AI tool", "It writes the content. You don't need to attach anything.")
         : p.get === "design" ? step("Paste it in your AI tool and attach the template", (use.fix ? "Attach your own file too. " : pic === "own" ? "Attach your photo too. " : "") + (social ? "ChatGPT, Gemini and Claude all let you attach files." : "Use one that can make files, such as ChatGPT, Gemini or Claude."))

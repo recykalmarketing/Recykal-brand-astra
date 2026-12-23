@@ -214,7 +214,7 @@ const BRAND_PROMPTS = (() => {
     const k = picOf(use, f);
     if (k === "steps") return ["Use simple icons, not photos."].concat(ICON_LOOK, depositSteps(use, f, pr) || []);
     return [k === "own" ? `I have attached my own photos. Use them first. ${OWN_PHOTO}` : null, `At least 8 out of 10 pictures are realistic photos. Only a process or a list of steps is drawn, with simple outline icons in one style and one colour.`,
-      `Make a new photo for each ${unit} that needs one, showing what that ${unit} says. For example: ${stop(sceneOf(use, f, pr))}`].filter(Boolean).concat(photoLook(), PHOTO_OUT);
+      `Make a new photo for each ${unit} that needs one, showing what that ${unit} says. For example: ${stop(sceneOf(use, f, pr))}`, "The photo must show the thing its words are about. If the words say bottle, the bottle is easy to see in the photo."].filter(Boolean).concat(photoLook(), PHOTO_OUT);
   }
 
   /** Where the steps go on each page size, so the icons are big and the page isn't left half empty. */
@@ -236,13 +236,14 @@ const BRAND_PROMPTS = (() => {
       : [pic === "own" ? "Take my attached photo. If I haven't attached one, ask me for it." : `First make the photo on its own${use.many ? ", one for each page" : ""}, with no text and no logo.`, `Then open the attached template file with code (for example Python), and place the photo on it here: ${at(F0.photo)}. It runs to the right edge of the page. Crop the photo to fit. Never stretch it.`, "Then add the text on top with code, as real type in Poppins.",
         pic === "own" ? null : "If you can't open your own photo with code, stop after the first step, give me the photo, and ask me to upload it back to you."].filter(Boolean);
     return [INTRO, b.ask,
-      block("What to make", `${cap1(F0.what)}${use.many ? ": a carousel of 5 to 7 pages, one file per page" : ""}, exactly ${F0.size}. Give me ${use.many ? "each page as a" : "a"} PNG at that exact size.`),
+      block("What to make", `${cap1(F0.what)}${use.many ? ": a carousel of 5 to 7 pages, one file per page" : ""}, exactly ${F0.size}. Give me ${use.many ? "each page as a" : "a"} PNG at that exact size.${use.many ? " Also put all the pages in one ZIP file, numbered in order, so I can download them together." : ""}`),
       b.text,
       block("How to make it, in this order", how.map((x, i) => `${i + 1}. ${x}`).join("\n") + "\nDon't ask a picture tool to draw the whole design. It changes the logo, the size and the spelling."),
       block("Our template (attached)", `I have attached our template, ${F0.file}. It is a white ${px} page with black parts on it. Use it at full size as the background${use.many ? " of every page" : ""}. These parts are already on it. Don't move, resize, recolour, redraw or cover them, and don't add them again:\n` + bullets(F0.template)),
       pic === "steps" ? block("Icons", [ICON_LOOK[0], "One icon for each step, and up to 5 words that say what to do, like “Return the empty bottle”.", ICON_LOOK[2], "Hands look natural, with five fingers."].concat(depositSteps(use, f, pr) || [])) : pic === "own" ? block("The photo", [OWN_PHOTO, "Never make up a face or a person. If I don't send a photo, leave a plain light grey #F5F5F7 box in its place."])
         : use.many ? block("The photos", manyPictures(use, f, pr, "page")) : block("The photo", [`Show: ${stop(sceneOf(use, f, pr))}`, "If this doesn't fit the brief, show a real moment that does."].concat(photoLook(sceneOf(use, f, pr)), PHOTO_OUT)),
       block("Layout", [`Keep all text and icons inside this space: ${F0.free}.${pic === "steps" ? "" : " Only the photo may touch the right edge."}`, ...(pic === "steps" && !use.many ? ["Headline first, then one short line, then three or four steps."].concat(stepLayout(format)) : [use.look]), pic === "steps" ? null : `Text goes here: ${at(F0.text)}. If the text needs more room, make the photo a little smaller. Leave at least 20 px of white between the text and the photo. Never put text on the photo.`, pic === "steps" ? null : "The photo is the biggest thing on the page. If the brief lists points or steps, you can add up to four small outline icons beside them, all in one colour. Everything else you show is a photo.", "Line everything up on the left with the logo. Same gap between items.",
+        use.many ? "Start the headline, the other text and the photo at the same height on every page, so nothing jumps when people swipe." : null,
         "No borders, no line across the page, no extra shapes for decoration."].filter(Boolean)),
       block("Text", ["Font: Poppins only.", `Headline: Poppins Bold, ${F0.head}, up to ${F0.words[0]} words.`, `Other text: Poppins Regular or Medium, ${F0.sub}, up to ${F0.words[1]} words${use.many ? " on each page" : pic === "steps" ? ", and the words for each step on top of that" : " in total"}.`, "No outlined, underlined or shadowed text."].concat(pr ? [pr.name === "dDRS" ? "Say what dDRS is the first time you use it, like this: “dDRS, our digital Deposit Refund System (DRS)”." : `${pr.name === "EPR Platform" ? "Write “Extended Producer Responsibility (EPR)”" : `Write the name “${pr.name}”`} somewhere in the text.`] : [])),
       block("Colours", [`These are for the background, text, shapes and icons.${pic === "steps" ? "" : " The photo keeps its own natural colours."}`].concat(colourRules(pr, format))),
@@ -267,14 +268,14 @@ const BRAND_PROMPTS = (() => {
         `Footer on every slide: “Private & Confidential” at the bottom left and “© ${YEAR}, All rights reserved” at the bottom right. Keep the exact words.`,
         "Don't stretch, recolour or retype the logo."].filter(Boolean)),
       use.parts.length && !use.one ? block("Slides, in this order", `Change the number of slides if you need to.\n` + use.parts.map((p, i) => `${i + 1}. ${p}`).join("\n")) : null,
-      block("Layout", ["One idea per slide. The title says the point, not only the topic.", "Up to 5 bullets a slide, up to 10 words each. If there is more, make another slide.", "Use the template's own table, steps and picture layouts. Pictures go in its slanted picture shape and are never stretched.", "Keep text away from the edges and the corner shapes."]),
+      block("Layout", ["One idea per slide. The title says the point, not only the topic.", "Up to 5 bullets a slide, up to 10 words each. If there is more, make another slide.", "Use the template's own table, steps and picture layouts. Pictures go in its slanted picture shape and are never stretched.", "The small icons on the template's steps slides are only samples. Never keep them. Put a different icon in each circle, one that shows that step and fills about half of the circle. If you can't make icons, write the step number in the circle instead.", "Keep text away from the edges and the corner shapes."]),
       block("Pictures", manyPictures(use, f, pr, "slide")),
       block("Text", ["Font: Poppins only.", "Titles: 28 pt, one light word or line and one bold, as in “Our **Solutions**”.", "Headings: 14 to 16 pt SemiBold. Body text: 11 to 14 pt Regular.", "No underlined, outlined or shadowed text."].concat(pr ? [`Write “${pr.name === "EPR Platform" ? "EPR" : pr.name}” in the text of every slide that uses its colours.`] : [])),
       block("Colours", colourRules(pr, "slide")),
       block("Wording", writing({}, "slide", pr)),
       block("Numbers you may use", ["For numbers about Recykal, use only these, word for word."].concat(facts(pr, use))),
       decide(),
-      block("Check before you give it to me", ["No sample text from the template is left.", "The footer is on every slide and the year is " + YEAR + ".", "All text is in Poppins."]),
+      block("Check before you give it to me", ["No sample text and no sample icon from the template is left. Look at a picture of every slide to be sure.", "The footer is on every slide and the year is " + YEAR + ".", "All text is in Poppins."]),
     ];
   }
   function designDoc(use, f, pr) {

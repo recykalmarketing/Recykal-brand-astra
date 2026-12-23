@@ -103,7 +103,7 @@ const BRAND = (() => {
     ["Ecosystem", "650+ brands · 675+ recyclers & co-processors · 5000+ service providers & aggregators", "Deck 5"],
     ["Enterprises", "Trusted sustainability partner of 600+ enterprises", "Deck 2"],
     ["Impact", "1,42,50,000+ MT CO₂ eq mitigated · 11,75,00,000+ m³ water · 2,25,00,000+ MWh electricity · 1,25,00,000+ MT coal saved", "Deck 5"],
-    ["DRS", "India's first digital DRS, Digital India Awards 2022, deployed at Kedarnath, Uttarakhand", "Deck 7"],
+    ["DRS", "Digital India Awards 2022 for India's first digital DRS, deployed at Kedarnath, Uttarakhand", "Deck 7"],
     ["DRS Platform", "2x faster returns · 85% lower infra cost · 100% fraud prevention", "Deck 8"],
     ["Retearn", "9 design rights · 4* patent rights · 2 countries · 3 Indian states · ~90% collection rate · 1 Cr+ bottles collected · fastest 1 million collection in the Himalayan region in 53 days", "Deck 9"],
     ["Recykal.Market", "Three pillars, one brand: Marketplace (recyclables), Recommerce (asset liquidation), Infra Business (trading & processing)", "Deck 10"],
