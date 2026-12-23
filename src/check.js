@@ -77,6 +77,7 @@ const BRAND_CHECK = (() => {
     return 100 * n / total;
   }
   /** Flat design colours (fills and panels, not photo texture or anti-aliased edges) by share of the page. */
+  /** Colours that fill an area. A plain wall or sky in a photo is even too, but it isn't a design colour: no single exact colour leads there, the shade drifts, and the pixels have grain. A real fill is one exact colour. */
   function flatColours(px, where, skip) {
     const { data: d, W, H } = px; const step = Math.max(1, Math.round(Math.max(W, H) / 400)); const row = W * 4 * step; const buckets = new Map(); let total = 0;
     const inSkip = (x, y) => skip && skip.some((r) => x >= r.x * W && x <= (r.x + r.w) * W && y >= r.y * H && y <= (r.y + r.h) * H);
@@ -88,10 +89,20 @@ const BRAND_CHECK = (() => {
       if (!flat) continue;
       const k = (d[i] >> 3) << 10 | (d[i + 1] >> 3) << 5 | (d[i + 2] >> 3);
       const b = buckets.get(k) || { n: 0, r: 0, g: 0, b: 0 }; b.n++; b.r += d[i]; b.g += d[i + 1]; b.b += d[i + 2]; buckets.set(k, b);
+      const e = d[i] << 16 | d[i + 1] << 8 | d[i + 2]; (b.exact = b.exact || new Map()).set(e, (b.exact.get(e) || 0) + 1);
+      let calm = true; for (const j of [i - 4, i + 4, i - W * 4, i + W * 4]) if (Math.abs(d[j] - d[i]) > 1 || Math.abs(d[j + 1] - d[i + 1]) > 1 || Math.abs(d[j + 2] - d[i + 2]) > 1) { calm = false; break; }
+      if (calm) b.calm = (b.calm || 0) + 1;
     }
+    const inPhoto = (c) => {
+      const all = new Map(); c.parts.forEach((b) => b.exact.forEach((n, e) => all.set(e, (all.get(e) || 0) + n)));
+      let top = 0, lead = 0; all.forEach((n, e) => { if (n > top) { top = n; lead = e; } });
+      let near = 0; all.forEach((n, e) => { if (Math.abs((e >> 16) - (lead >> 16)) <= 3 && Math.abs((e >> 8 & 255) - (lead >> 8 & 255)) <= 3 && Math.abs((e & 255) - (lead & 255)) <= 3) near += n; });
+      return top / c.n < 0.2 && near / c.n < 0.85 && c.parts.reduce((t, b) => t + (b.calm || 0), 0) / c.n < 0.9;
+    };
     const merged = [];
-    [...buckets.values()].sort((a, b) => b.n - a.n).forEach((b) => { const hx = toHex(b.r / b.n, b.g / b.n, b.b / b.n); const m = merged.find((x) => BRAND.dist(x.hex, hx) <= 5); if (m) m.n += b.n; else merged.push({ hex: hx, n: b.n }); });
-    return merged.filter((c) => c.n / total >= 0.004).slice(0, 16).map((c) => ({ hex: c.hex, pct: Math.round(c.n / total * 1000) / 10, where }));
+    [...buckets.values()].sort((a, b) => b.n - a.n).forEach((b) => { const hx = toHex(b.r / b.n, b.g / b.n, b.b / b.n); const m = merged.find((x) => BRAND.dist(x.hex, hx) <= 5); if (m) { m.n += b.n; m.parts.push(b); } else merged.push({ hex: hx, n: b.n, parts: [b] }); });
+    const white = merged.reduce((t, c) => t + (/^#F[5-F]F[5-F]F[5-F]$/i.test(c.hex) ? c.n : 0), 0) / total;   // only on our white page: a page that is all photo or all tint is judged as it is
+    return merged.filter((c) => c.n / total >= 0.004 && !(white >= 0.2 && inPhoto(c))).slice(0, 16).map((c) => ({ hex: c.hex, pct: Math.round(c.n / total * 1000) / 10, where }));
   }
   /** Pixels of a region (fractions of the page): the background colour, and how much differs from it. */
   function region(px, x0, y0, x1, y1) {

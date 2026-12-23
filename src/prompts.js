@@ -274,7 +274,7 @@ const BRAND_PROMPTS = (() => {
   const ROOM = {
     square: { head: "56 to 64 px", words: [7, 13], sub: "28 to 30 px", pts: [50, 555, 480, 256], steps: [50, 500, 980, 310] },
     portrait: { head: "66 to 76 px", words: [7, 15], sub: "31 to 33 px", pts: [50, 640, 520, 420], steps: [50, 530, 980, 530] },
-    story: { head: "84 to 94 px", words: [5, 12], sub: "38 to 42 px", pts: [100, 740, 880, 280], steps: [100, 730, 880, 710] },
+    story: { head: "84 to 94 px", words: [5, 12], sub: "38 to 42 px", pts: [100, 740, 880, 280], steps: [100, 730, 880, 710], photo: [0, 740, 1080, 1040], low: [0, 1020, 1080, 760], fade: [0, 160, 140] },   // the photo starts below the text
     landscape: { head: "70 to 80 px", words: [6, 12], sub: "32 to 34 px", pts: [60, 660, 720, 210], steps: [60, 570, 1800, 280] },
   };
   function stepLayout(format, bar) {
