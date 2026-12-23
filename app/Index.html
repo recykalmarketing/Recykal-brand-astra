@@ -2527,14 +2527,14 @@ const BRAND_PROMPTS = (() => {
     const layout = line([`Keep all text and icons inside this space: ${F0.free}.`, `${person ? "" : use.id === "number" ? "First: " : ""}${head} It starts at ${F0.text[1]} px down, ${F0.text[0]} px from the left, and is up to ${person ? F0.subW : steps ? F0.steps[2] : F0.text[2]} px wide.`,
       "Under it, a short thin line in the same colour, 130 px wide and 4 px thick, lined up on the left.",
       person ? null : `Then one sentence in Poppins Regular, ${F0.sub}, up to ${F0.words[1]} words and up to ${steps ? F0.steps[2] : wide || format === "story" ? F0.text[2] : F0.subW} px wide.`,
-      steps ? null : person ? null : pts ? `Then ${pts} They sit one below the other, here: ${at(F0.pts)}, evenly spaced and starting at the top, with no more than ${Math.round(F0.dot * 0.9)} px between two circles. Each one has a circle ${F0.dot} px across, with a 3 px outline in ${col} and a simple outline icon inside it. The words go to its right in Poppins Medium, ${F0.ptSize}, on one or two lines. If an icon doesn't come out clean, put the number 1, 2 or 3 in the circle instead.` : null,
+      steps ? null : person ? null : pts ? `Then ${pts} They sit one below the other, here: ${at(F0.pts)}, evenly spaced and starting at the top, with no more than ${Math.round(F0.dot * 0.9)} px between two circles. Each one has a circle ${F0.dot} px across, with a 3 px outline in ${col} and a simple outline icon inside it, in the same colour. The icon fills about two thirds of the circle, and its lines are as thick as the outline of the circle. The words go to its right in Poppins Medium, ${F0.ptSize}, on one or two lines. If an icon doesn't come out clean, put the number 1, 2 or 3 in the circle instead.` : null,
       ...(steps && !many ? stepLayout(format, !!bar) : []),
       bar ? `${many ? "On the last page only: a" : "At the bottom, a"} bar with rounded corners, filled with ${col}, here: ${at(F0.bar)}. In it, in white: one short line in SemiBold saying ${bar}${use.solo ? "" : " (up to 7 words)"}, and a white circle with an arrow in the bar's colour at the right end.${use.solo ? "" : ` Under them, a smaller line with ${email} on the left and ${phone} on the right.`} Leave at least 28 px between the text and the edges of the bar.${steps ? "" : " The bar sits on top of the photo. It never covers a face, a hand or the main thing in the photo."}` : null,
       many ? `On every page except the last: a circle 72 px across, filled with ${col}, with a white arrow pointing right in it. Its middle is ${F0.next[0]} px across and ${F0.next[1]} px down. It tells people to swipe.` : null,
       many ? "Page 1 has the headline, the sentence and the photo. The pages after it make one point each: a headline, the sentence, two or three short points with icon circles, and the photo. The last page says what to do next." : null,
       steps ? null : "The text sits on plain white, in the empty part on the left. No letter touches a person or a thing in the photo. If the photo is too busy there, move it to the right or make the fade longer.",
       many ? "Start the headline, the other text and the photo at the same height on every page, so nothing jumps when people swipe." : null,
-      "Line everything up on the left with the logo, with the same gap between items. No big empty area anywhere, and nothing squeezed together.", "No borders, no frames, and no extra shapes for decoration."]);
+      "Line everything up on the left with the logo, with the same gap between items. When a text runs over several lines, the lines are evenly spaced: draw them one by one at a fixed distance. No big empty area anywhere, and nothing squeezed together.", "No borders, no frames, and no extra shapes for decoration."]);
     const spot = pic === "own" ? null : `Leave room for the text: people and things are in the right two thirds of the photo, whole and not cut off at the edge${fade[0] ? ", and the left third is a plain, bright, empty background" : ""}${fade[1] ? ". Leave some empty space above their heads" : ""}${bar && !many ? ". Keep faces, hands and the main thing in the upper two thirds, because the bar covers the lower part" : ""}. Shape: ${F0.pic}.`;
     return [INTRO, b.ask,
       block("What to make", `${cap1(F0.what)}${many ? ": a carousel of 5 to 7 pages, one file per page" : ""}, exactly ${F0.size}. Give me ${many ? "each page as a" : "a"} PNG at that exact size.${many ? " Also put all the pages in one ZIP file, numbered in order, so I can download them together." : ""}`),
@@ -2568,14 +2568,21 @@ const BRAND_PROMPTS = (() => {
     return 22;
   }
   /** Every slide of the presentation, in order: which finished slide to keep, or which layout to copy. */
+  // When someone asks for a shorter deck, these slides go first, in this order.
+  const DROP_FIRST = [/^Team and roles/, /^What is not included/, /^Summary on one slide/, /^Numbers, as/, /^Common mistakes/, /^One surprising/, /^What we need from/, /^Try it/, /^Plan and timeline/, /^Timeline/, /^A real story/, /^What you will learn/, /^Proof: one/, /^Cost/, /^How it works/, /^What the client gets/, /^One line to remember/, /^Goals and/, /^Why it matters/, /^Proof/, /^About Recykal/];
   function deckPlan(use, f, pr) {
+    const want = Number(f.length) || 0; let parts = use.parts, plan = planOf(parts, use, f, pr);
+    for (const re of DROP_FIRST) { if (!want || plan.length <= want) break; const less = parts.filter((p) => !re.test(p)); if (less.length < parts.length) { parts = less; plan = planOf(parts, use, f, pr); } }
+    return plan;
+  }
+  function planOf(parts, use, f, pr) {
     const afr = /\bAFR\b|\bRDF\b|co-?process|cement/i.test([f.topic, f.details].map(clean).join(" "));
     const own = afr ? [14, 16] : (pr && DECK_FOR[pr.name]) || [4], company = use.id === "pitch", client = company || use.id === "proposal";
     const out = [], used = {}, other = { 20: 22, 22: 27, 23: 22, 24: 27, 25: 26, 27: 22 };
     let last = 0;   // two slides in a row never use the same layout
     const keep = (n) => { if (!used[n]) { used[n] = 1; last = 0; out.push(keepSlide(n)); } };
     const add = (p) => { const n = layoutFor(p), k = n === last && !/cost|timeline|table/i.test(p) ? other[n] : n; last = k; out.push(newSlide(k, p)); };
-    use.parts.forEach((p) => {
+    parts.forEach((p) => {
       if (p === "Cover") {
         if (company) out.push("Template slide 1, the cover with the photos. Keep it exactly as it is.");
         out.push(`${company ? "Title slide" : "Cover"}: copy template slide 20 (“Separator Slide”). Write the title of this presentation in the big line and one short line under it. If the title has a short form in it, the line under it says it in full. The big line has up to 15 letters and the line under it up to 22. If it's longer, break it into two lines. Both end well before the slanted line. Change its photo. Put the white Recykal logo from slide 1 at the top left.`);
@@ -2589,24 +2596,24 @@ const BRAND_PROMPTS = (() => {
     return out;
   }
   function designSlides(use, f, pr) {
-    const b = brief(use, f, pr, "slide"), own = picOf(use, f) === "own", plan = use.one || use.fix ? null : deckPlan(use, f, pr), n = Number(f.length) || (plan && plan.length);
+    const b = brief(use, f, pr, "slide"), own = picOf(use, f) === "own", plan = use.one || use.fix ? null : deckPlan(use, f, pr), n = plan && plan.length, more = plan && Number(f.length) > n ? Number(f.length) : 0;
     const layouts = Object.keys(LAYOUT).map((k) => `Slide ${k}, ${LAYOUT[k]}.`);
     return [INTRO, b.ask,
       block("What to make", use.fix ? "I have attached two PowerPoint files: my slides, and the Recykal Brand Deck Template. Move my slides onto the template. Keep all my facts and numbers. Give me one PowerPoint file (.pptx) I can edit."
-        : use.one ? "One slide for an existing Recykal presentation. Give me a PowerPoint file (.pptx) I can edit." : `A presentation of about ${n} slides. Give me one PowerPoint file (.pptx) I can edit.`),
+        : use.one ? "One slide for an existing Recykal presentation. Give me a PowerPoint file (.pptx) I can edit." : `A presentation of ${more ? `about ${more}` : n} slides. Give me one PowerPoint file (.pptx) I can edit.`),
       b.text,
       block("How to make it", ["I have attached the Recykal Brand Deck Template. It is our real company presentation, designed by our team, with 29 slides.",
         "Work on a copy of that file with code. Never draw a slide from nothing, and never start from a blank file.",
         plan ? "A slide I ask you to keep stays exactly as it is: same words, photos, icons, colours and places. Don't rebuild it, shorten it or change its photos." : null,
         "For a new slide, copy the whole template slide with everything on it. Then change the words inside its own text boxes, and swap the photo or icon in the same place, at the same size and in the same shape.",
         plan ? "When you finish, delete every template slide that isn't in the list below, and put the slides in the order of the list." : "When you finish, delete every template slide you didn't use."].filter(Boolean)),
-      plan ? block("Slides, in this order", plan.map((p, i) => `${i + 1}. ${p}`).join("\n") + (f.length ? "\nIf this is more slides than I asked for, leave out the new slides that matter least." : ""))
+      plan ? block("Slides, in this order", plan.map((p, i) => `${i + 1}. ${p}`).join("\n") + (more ? `\nThese are ${n} slides. To reach about ${more}, give the points that need more room a new slide of their own, right after the slide they belong to. Don't repeat anything to fill slides.` : ""))
         : block("Template slides you can copy", layouts.concat("Choose the one that fits what the slide says. Use a different layout when two slides in a row would look the same.")),
       block("New slides", ["One idea per slide. The title says the point, in one or two lines, with some words light and some bold, as on the template.",
         "Fill every text box of the layout, with about as many words as the sample text has. If you don't need a box, delete it with its icon and space out the rest evenly.",
         "Points go in one text box with PowerPoint's own bullets. Never draw a dot or a square as a separate shape.",
         "Icons: the ones on slides 22, 23 and 25 are only samples. Replace each with a different icon that fits its words. Copy the icon from slides 4 to 16 of the template, so the style matches. An icon must show the same thing as its words. If you aren't sure it does, write a number in the circle.",
-        "The short heading above or beside an icon stays on one line. On the steps slides it has up to 11 letters, such as “Name leads” or “Set deposit”.", "Keep every text box and icon where the template has it. Short lines beside icons stay level with the middle of their icon.", "Don't say the same thing twice on a slide. The points explain; the short lines beside the icons add something new, or leave them out.", "Leave a clear gap under the title before a table, a photo or text starts.", "Be specific: who does what, where, and what they get. No line that could be about any company.",
+        "The short heading above or beside an icon stays on one line. On the steps slides it has up to 11 letters, such as “Name leads” or “Set deposit”, and it reads like normal English: “Say yes”, not “Agree pilot”.", "Keep every text box and icon where the template has it. Short lines beside icons stay level with the middle of their icon.", "Don't say the same thing twice on a slide. The points explain; the short lines beside the icons add something new, or leave them out.", "Leave a clear gap under the title before a table, a photo or text starts.", "Be specific: who does what, where, and what they get. No line that could be about any company.",
         "Text never touches another text, a photo, the purple shape or the edge of the slide. If it doesn't fit, use fewer words, not smaller letters.",
         "Copy the footer and the small Recykal logo at the top right from template slide 8 onto every new white slide, in the same place.",
         `Footer words: “Private & Confidential” and “© ${YEAR}, All rights reserved”.`]),
@@ -2614,7 +2621,7 @@ const BRAND_PROMPTS = (() => {
       block("Text on new slides", ["Font: Poppins only. Keep the letter sizes of the template slide you copied. No text smaller than 11 pt, except the footer.", "Black text on white, white text on black."]),
       block("Colours on new slides", pr ? [leadRule(pr),
         "The green shape in the top left corner and the purple shape in the bottom right corner are Recykal's own frame. Keep them exactly as they are on every slide.",
-        `On each new slide, change the other blue, green and purple parts of the template to ${colourLabel(tone(pr))}: the slanted lines on slide 20, the rings around the icons on slide 23, the heading row of the table on slide 24, the line on slide 25, and the lines, dots and rings on slide 26. Don't move or resize them.`,
+        `On each new slide, change the other blue, green and purple parts of the template to ${colourLabel(tone(pr))}: the slanted lines on slide 20, the rings around the icons on slide 23, the heading row of the table on slide 24, the line on slide 25, and the lines, dots and rings on slide 26. The black rings around the numbers or icons on slide 27 change to this colour too. Don't move or resize any of them.`,
         `Show it in the words too: on every new white slide, put the big numbers, or the one or two words of the title that matter most, in ${colourLabel(tone(pr))}. The rest of the title stays black.`,
         "In a chart, this colour shows the thing you want people to see. Everything else is grey."]
         : ["Keep the template's own colours."]),
