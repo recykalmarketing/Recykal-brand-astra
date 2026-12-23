@@ -1173,7 +1173,7 @@ const BRAND_CHECK = (() => {
     const text = [allText, opts.copy || ""].join("\n");
     const copyHits = BRAND.copyMeasured(text, format, audience, m);
     if (text.trim()) {
-      const claims = text.split(/\n+|(?<=[.!?])\s+/).filter((s) => /\b(world[- ]class|revolutionary|game[- ]chang(ing|er)|cutting[- ]edge|best[- ]in[- ]class|the best|number one|unmatched|unparalleled)\b/i.test(s) && !/\d|award|source|ranked|according/i.test(s));
+      const claims = text.split(/\n+|(?<=[.!?])\s+/).filter((s) => /\b(world[- ]class|revolutionary|game[- ]chang(ing|er)|cutting[- ]edge|best[- ]in[- ]class|the best(?! (?:part|way|time|thing|day|place)\b)|number one|unmatched|unparalleled)\b/i.test(s) && !/\d|award|source|ranked|according/i.test(s));
       if (claims.length) set("W8", "fail", `There's no proof for: ${[...new Set(claims.map((c) => c.trim()))].slice(0, 3).map((s) => `“${snip(s, 70)}”`).join(", ")}.`, "", "Add a number, an award or a source that proves it. Or delete the claim.");
       else set("W8", "pass", "No claims without proof.");
     }

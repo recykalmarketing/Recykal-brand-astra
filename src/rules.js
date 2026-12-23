@@ -185,7 +185,7 @@ const BRAND = (() => {
     { r: "W6", re: /\bcolor(s|ed|ful)?\b/gi, sev: "warn", msg: (m) => `Write “${m.replace(/olor/i, "olour")}”.` },
     { r: "W6", re: /\b(organiz|recogniz|utiliz|prioritiz|optimiz|digitiz|minimiz|maximiz)(e|es|ed|ing|ation|ations)\b/gi, sev: "warn", msg: (m) => `Write “${m.replace(/iz/i, "is")}”, with an s.` },
     { r: "W6", re: /\b(center|centers|fiber|liter|meter)\b/gi, sev: "tip", msg: (m) => `Indian/British spelling: “${m.replace(/er(s?)$/i, "re$1")}” (ignore if it's a proper name).` },
-    { r: "W8", re: /\b(world[- ]class|revolutionary|game[- ]chang(ing|er)|cutting[- ]edge|best[- ]in[- ]class|the best|number one|unmatched|unparalleled)\b/gi, sev: "tip", msg: (m) => `Give proof for “${m}”: a number, an award or a source.` },
+    { r: "W8", re: /\b(world[- ]class|revolutionary|game[- ]chang(ing|er)|cutting[- ]edge|best[- ]in[- ]class|the best(?! (?:part|way|time|thing|day|place)\b)|number one|unmatched|unparalleled)\b/gi, sev: "tip", msg: (m) => `Give proof for “${m}”: a number, an award or a source.` },
     { r: "W8", re: /\b(eco[- ]friendly|100% green|go green)\b/gi, sev: "tip", msg: (m) => `“${m}” is vague. Say what changes: tonnes recovered, CO₂ avoided, containers returned.` },
     { r: "W9", re: /\b(lorem ipsum|dolor sit amet|TBD|TBC|placeholder|insert (text|image|logo) here)\b|\[[^\]]{0,30}(insert|add|tbd)[^\]]{0,30}\]|\bXX+\b|\b00\/00\b/gi, sev: "error", msg: (m) => `“${m}” looks like sample text. Replace it with the real text, or delete it.` },
     { r: "W9", re: /!{2,}|\?{2,}/g, sev: "warn", msg: () => "Use only one ! or ? at a time." },
@@ -251,7 +251,7 @@ const BRAND = (() => {
       // Text read from a picture can have marks from a photo beside it, after a tab. Without them, a name split over two lines is whole again.
       const flat = [text, text.replace(/\t[^\n]*/g, "")].map((t) => t.replace(/\s+/g, " "));
       [["EPR", /extended producer responsibility/i], ["AFR", /alternative fuel/i], ["DRS", /deposit refund system/i]].forEach(([a, full]) => {
-        if (new RegExp("\\b" + a + "\\b").test(text) && !flat.some((t) => full.test(t))) out.push({ r: "W7", sev: "warn", quote: a, msg: `Many people don't know “${a}”. The first time, write “${{ EPR: "Extended Producer Responsibility (EPR)", AFR: "Alternative Fuel & Raw Material (AFR)", DRS: "Deposit Refund System (DRS)" }[a]}”.` });
+        if (new RegExp("\\b" + a + "\\b").test(text) && !flat.some((t) => full.test(t))) out.push({ r: "W7", sev: "warn", quote: a, msg: `Many people don't know “${a}”. The first time, write “${{ EPR: "Extended Producer Responsibility (EPR)", AFR: "Alternative Fuel & Raw Material (AFR)", DRS: "Deposit Refund System (DRS)" }[a]}”.${opts.format === "square" || opts.format === "portrait" ? " In a carousel, once on page 1 is enough." : ""}` });
       });
     }
     const caps = (text.match(/\b[A-Z]{5,}\b/g) || []).filter((w) => !ACRONYMS.has(w));
