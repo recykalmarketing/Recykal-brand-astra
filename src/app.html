@@ -2162,7 +2162,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     refresh();
     const copy = async () => {
       let ok = false; try { await navigator.clipboard.writeText(text.value); ok = true; } catch (e) { text.focus(); text.select(); try { ok = document.execCommand("copy"); } catch (x) {} }
-      toast(ok ? "Prompt copied. Paste it in your AI tool." : "Couldn't copy by itself. The prompt is selected: press Ctrl or Cmd + C.");
+      toast(ok ? text.value.length < 10000 ? "Prompt copied. Paste it in your AI tool." : "Prompt copied. It is long, so ChatGPT may show it as a file. Then type “Follow the attached prompt” and send." : "Couldn't copy by itself. The prompt is selected: press Ctrl or Cmd + C.");
     };
     const copyBtn = (cls) => h("button", { class: "btn btn-sm " + cls, onclick: copy }, "Copy the prompt");
     const field = (key, label, hint, big) => { const el = h(big ? "textarea" : "input", { class: "field-in", id: "pl-" + key, placeholder: hint.replace(/^For example: /, "e.g. "), maxlength: big ? "3000" : "300", style: big ? "min-height:84px" : null }); if (!big) el.type = "text"; el.value = p.f[key] || "";
