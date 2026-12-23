@@ -73,6 +73,9 @@ a { color: var(--accent); }
 .lg-access[hidden] { display: none; }
 .lg-access .btn { justify-self: start; }
 .team-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.pl-lead { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.pl-lead b { color: var(--fg); }
+.pl-dot { flex: none; width: 18px; height: 18px; border-radius: 6px; border: 1px solid var(--line); }
 .sys-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--line); }
 .sys-row .who { display: grid; gap: 4px; flex: 1 1 220px; min-width: 0; }
 .sys-row .who span { font-size: 12.5px; color: var(--muted); }
@@ -1483,7 +1486,7 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
   const PLAIN = {
     L1: "Use the official logo file", L2: "Logo only in black or white", L3: "Logo not stretched or tilted", L4: "Logo parts not moved or resized",
     L5: "Clear space around the logo", L6: "Right logo version for this page", L7: "Product logos used as supplied",
-    C1: "Only Recykal colours", C2: "Product colours only on that product", C3: "No colours fading into each other", C4: "Text is easy to read",
+    C1: "Only Recykal colours", C2: "The product's own colour leads", C3: "No colours fading into each other", C4: "Text is easy to read",
     T1: "Poppins font only", T2: "Headings in bold", T3: "No lines in all capitals, no text effects",
     Y1: "Right page size", Y2: "Slides follow the Recykal deck", Y3: "Footer on every page", Y4: "Corner shapes from the template",
     Y5: "Follows the social media template", Y6: "Text away from the edges", Y7: "Neat alignment", Y8: "Built on the Brand Document Template",
@@ -1496,7 +1499,7 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
   const PROBLEM = {
     L1: "This isn't our official logo", L2: "The logo is on the wrong background or in the wrong colour", L3: "The logo is stretched or tilted", L4: "Parts of the logo were moved or resized",
     L5: "Something is too close to the logo", L6: "This is the wrong version of the logo", L7: "A product logo was changed",
-    C1: "Some colours aren't ours", C2: "A product's colour is used for something else", C3: "One colour fades into another", C4: "Some text is hard to read",
+    C1: "Some colours aren't ours", C2: "Not the right product colour", C3: "One colour fades into another", C4: "Some text is hard to read",
     T1: "Some text isn't in our font, Poppins", T2: "The text size or heading needs a change", T3: "Some text has an effect we don't use",
     Y1: "The size is wrong", Y2: "The slides don't follow our deck template", Y3: "The footer is missing or wrong", Y4: "The corner shapes are missing",
     Y5: "It doesn't match our template", Y6: "Some text is too close to the edge", Y7: "Things don't line up", Y8: "It isn't built on our template",
@@ -1507,7 +1510,7 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
   };
   const problemName = (id) => PROBLEM[id] || plainName(id);
   const EYE_WORD = { L1: "the logo", L2: "the logo", L3: "the logo", L4: "the logo", L5: "the logo", L6: "the logo", L7: "product logos", I1: "pictures", I2: "pictures", I3: "icons", I4: "partner logos", I5: "pictures",
-    Y7: "alignment", W9: "spelling", C3: "colours", T1: "fonts", C1: "colours", C4: "readability", Y2: "slide layout", Y4: "slide layout", Y5: "the social media template", Y6: "margins", Y1: "page size", Y8: "the template", T2: "fonts", T3: "fonts", C2: "colours" };
+    Y7: "alignment", W9: "spelling", C3: "colours", T1: "fonts", C1: "colours", C2: "the product colour", C4: "readability", Y2: "slide layout", Y4: "slide layout", Y5: "the social media template", Y6: "margins", Y1: "page size", Y8: "the template", T2: "fonts", T3: "fonts", C2: "colours" };
   const FIX_LABEL = { critical: "Must fix", major: "Should fix", minor: "Small fix" };
   const plainName = (id) => PLAIN[id] || (BRAND.ruleById[id] || {}).t || id;
   /** The check result as a one-page HTML report: opens in any browser and prints to PDF. */
@@ -2065,7 +2068,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     .content h3 { font-size: 12pt; font-weight: 500; line-height: 1.5; margin: 6mm 0 2mm; }
     .content p, .content li { font-size: 12pt; line-height: 1.75; }
     .content p { margin: 0 0 4mm; } .content ul, .content ol { margin: 0 0 5mm; padding-left: 7mm; }
-    .content a { color: #005DFF; } .content a.button { display: inline-block; background: var(--tone); color: #FFFFFF; font-weight: 600; text-decoration: none; padding: 12px 24px; border-radius: 6px; margin: 2mm 0; }
+    .content a { color: var(--tone); font-weight: 600; } .content a.button { display: inline-block; background: var(--tone); color: #FFFFFF; font-weight: 600; text-decoration: none; padding: 12px 24px; border-radius: 6px; margin: 2mm 0; }
     .content table { width: 100%; border-collapse: collapse; margin: 0 0 6mm; font-size: 11pt; } .content th, .content td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid #D9D9D9; } .content th { font-weight: 600; background: #F5F5F7; border-bottom: 2px solid var(--tone); }
     .content img { display: block; width: 100%; height: auto; margin: 0 0 7mm; }
     @media print { .page { height: auto !important; min-height: 297mm !important; } }
@@ -2122,7 +2125,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
       out.replaceChildren(html ? h("iframe", { class: "pl-page", sandbox: "", srcdoc: text, title: "Your finished page" }) : h("img", { class: "pl-pic " + fm, src: url, alt: "Your finished design" }), ...(r.note ? [h("div", { class: "notice", text: r.note })] : []),
         h("div", { class: "actions" }, save, h("button", { class: "btn btn-ghost btn-sm", onclick: () => sendToQc(fm, r.blob, r.name) }, "Check it in Brand QC")));
     };
-    const later = () => { clearTimeout(tmr); tmr = setTimeout(show, 350); };
+    const later = () => { clearTimeout(tmr); tmr = setTimeout(show, 350); }; fin.redraw = later;
     const picker = (label, key) => { const inp = h("input", { type: "file", id: "pl-fin-" + key, hidden: true, accept: "image/png,image/jpeg,image/webp", onchange: async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; btn.textContent = f.name; if (html) { try { fin.photo = await photoData(f); } catch (x) { toast(x.message); return; } } cur().file = f; if (make && !icons) render(); else show(); } });
       const btn = h("button", { type: "button", class: "btn btn-ghost btn-sm pl-file", onclick: () => inp.click() }, cur().file ? cur().file.name : label); return h("div", null, btn, inp); };
     const text = (key, label, hint, big) => { const el = h(big ? "textarea" : "input", { class: "field-in", id: "pl-fin-" + key, placeholder: hint, maxlength: big ? "200000" : "160", style: big ? "min-height:110px" : null, spellcheck: html ? "false" : null }); el.value = cur()[key] || ""; el.addEventListener("input", () => { cur()[key] = el.value; later(); }); return h("div", { class: "field" }, h("label", { for: "pl-fin-" + key, text: label }), el); };
@@ -2152,7 +2155,10 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     const pic0 = BRAND_PROMPTS.picOf(use, p.f);
     const GETS = social ? [["picture", pic0 === "own" ? "The words" : "Words and photo"], ["design", "The full design"], ["words", "Words and caption"]] : [["design", fm === "slide" ? "The slides" : fm === "document" ? "The document" : "The page content"], ["picture", "Only a picture"], ["words", "Only the words"]];
     const text = h("textarea", { class: "field-in pl-text", id: "pl-text", readonly: true, spellcheck: "false", "aria-label": "Your prompt" });
-    const refresh = () => { text.value = BRAND_PROMPTS.build({ format: fm, use: use.id, get: p.get, fields: p.f }); const s2 = $("#pl-scene"); if (s2) s2.placeholder = BRAND_PROMPTS.sceneOf({ use, product: p.f.product, fields: p.f }); };
+    // The colour that leads: the product's own, so people see it before they copy the prompt.
+    const leadLine = () => { const pr = BRAND_PROMPTS.productFor(p.f), c = BRAND_PROMPTS.tone(pr); return [h("i", { class: "pl-dot", style: "background:" + c }), h("span", null, "Main colour: ", h("b", { text: BRAND_PROMPTS.colourLabel(c) }), pr ? `, the ${pr.name} colour` : ", for Recykal in general")]; };
+    const refresh = () => { const lead = $("#pl-lead"); if (lead) lead.replaceChildren(...leadLine()); const tone = BRAND_PROMPTS.tone(BRAND_PROMPTS.productFor(p.f)); if (S.pl.fin && S.pl.fin.colour !== tone) { S.pl.fin.colour = tone; if (S.pl.fin.redraw) S.pl.fin.redraw(); }
+      text.value = BRAND_PROMPTS.build({ format: fm, use: use.id, get: p.get, fields: p.f }); const s2 = $("#pl-scene"); if (s2) s2.placeholder = BRAND_PROMPTS.sceneOf({ use, product: p.f.product, fields: p.f }); };
     refresh();
     const copy = async () => {
       let ok = false; try { await navigator.clipboard.writeText(text.value); ok = true; } catch (e) { text.focus(); text.select(); try { ok = document.execCommand("copy"); } catch (x) {} }
@@ -2198,8 +2204,9 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
             p.get !== "words" && pic === "photo" && !(html && p.get === "design") ? field("scene", "What should the photo show?", BRAND_PROMPTS.sceneOf({ use, product: p.f.product, fields: p.f }), true) : null,
             p.get === "picture" && !social && pic !== "steps" ? null : field("details", use.fields && !use.keepTopic ? "Anything else?" : "Details", use.ask, true),
             p.get === "picture" && !social ? null : h("div", { class: "pl-two" }, field("audience", "Who is it for?", "For example: brand managers"), field("cta", "What should they do next?", "For example: write to us")),
-            h("div", { class: "pl-two" }, select("product", "Is it about one product?", [["", "No, Recykal in general"]].concat(BRAND.products.map((x) => [x.name, x.name])), "", true),
-              countOpts && p.get !== "picture" ? select("length", fm === "slide" ? "How many slides?" : "How many pages?", countOpts) : null))),
+            h("div", { class: "pl-two" }, select("product", "Which product is it about?", [["", "Find it in my words"], ["none", "Recykal in general"]].concat(BRAND.products.map((x) => [x.name, x.name])), "", true),
+              countOpts && p.get !== "picture" ? select("length", fm === "slide" ? "How many slides?" : "How many pages?", countOpts) : null),
+            h("div", { class: "pl-lead", id: "pl-lead", "aria-live": "polite" }, ...leadLine()))),
         h("div", { class: "pl-col" },
           h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", { text: "4. Your prompt" }), copyBtn("btn-primary")),
             h("div", { class: "seg", role: "group", "aria-label": "What do you want from the AI tool?", style: "flex-wrap:wrap;justify-self:start" }, GETS.map(([k, l]) => h("button", { type: "button", "aria-pressed": String(p.get === k), onclick: () => { p.get = k; render(); } }, l))),
@@ -2207,7 +2214,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
           h("div", { class: "card" }, h("h3", { style: "font-size:14.5px;font-weight:600", text: "How to use it" }),
             h("ol", { class: "pl-steps" }, steps.map((x, i) => h("li", null, h("span", { class: "n", "aria-hidden": "true", text: i + 1 }), h("div", null, h("b", { text: x.t }), h("p", { text: x.d }), x.acts.length ? h("div", { class: "actions" }, ...x.acts) : null)))),
             h("div", { class: "notice" }, tip.map((t) => h("div", { text: t })))),
-          (social && p.get !== "words") || (html && p.get === "design") ? finishCard(fm, p.get, pic === "steps", BRAND_PROMPTS.tone(p.f.product), !!use.many) : null)),
+          (social && p.get !== "words") || (html && p.get === "design") ? finishCard(fm, p.get, pic === "steps", BRAND_PROMPTS.tone(BRAND_PROMPTS.productFor(p.f)), !!use.many) : null)),
     ];
   }
 

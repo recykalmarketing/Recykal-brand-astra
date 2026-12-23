@@ -68,6 +68,14 @@ const BRAND_CHECK = (() => {
     const ctx = cv.getContext("2d", { willReadFrequently: true }); ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, W, H); ctx.drawImage(source, 0, 0, W, H);
     return { data: ctx.getImageData(0, 0, W, H).data, W, H };
   }
+  // One telling phrase from each finished slide of the Recykal Brand Deck Template.
+  const READY_SLIDE = /one billion people|three modes of operation|comes back, and gets used again|nominal refundable deposit|cloud-based, ai-powered platform|hardware arm, the physical|compliance, traceability and trust|an ai-powered b2b marketplace|marketplace for refurbished it|infrastructure vertical builds|co-processed in cement kilns|environmental policy approach|reach out to us on|red abby/i;
+  /** Share of the page (in %) that is one of these colours, letters included. Finds a coloured headline that is too thin to count as a flat area. */
+  function shareOf(px, hexes) {
+    const { data: d, W, H } = px, want = hexes.map((x) => BRAND.hexRgb(x)), step = Math.max(1, Math.round(Math.max(W, H) / 700)); let n = 0, total = 0;
+    for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) { const i = (y * W + x) * 4; total++; if (want.some((c) => Math.abs(d[i] - c[0]) <= 14 && Math.abs(d[i + 1] - c[1]) <= 14 && Math.abs(d[i + 2] - c[2]) <= 14)) n++; }
+    return 100 * n / total;
+  }
   /** Flat design colours (fills and panels, not photo texture or anti-aliased edges) by share of the page. */
   function flatColours(px, where, skip) {
     const { data: d, W, H } = px; const step = Math.max(1, Math.round(Math.max(W, H) / 400)); const row = W * 4 * step; const buckets = new Map(); let total = 0;
@@ -835,9 +843,11 @@ const BRAND_CHECK = (() => {
     const newLine = (t, nx) => t.eol || (nx.y != null && t.y != null && Math.abs(nx.y - t.y) > Math.max(t.h || 0, nx.h || 0) * 0.6);
     // Two columns side by side: a tab, so "Exempt   Exempt" in a table doesn't read as a word written twice.
     const farApart = (t, nx) => nx.x != null && t.x != null && t.w && doc.w && doc.h && (nx.x - t.x - t.w) * doc.w > Math.max(t.h || 0, nx.h || 0) * doc.h * 1.2;
-    const pageText = (pg) => plainLetters(!pg.texts.length && pg.ocrText ? pg.ocrText : pg.texts.map((t, i) => { const nx = pg.texts[i + 1]; return t.str + (!nx ? "" : t.para ? (nx.para === t.para ? "" : "\n") : newLine(t, nx) ? "\n" : farApart(t, nx) ? "\t" : " "); }).join(""));
+    const pageText = (pg) => plainLetters(!pg.texts.length && pg.ocrText ? pg.ocrText.replace(/\bRecykal\. (?=Market\b)/g, "Recykal.") : pg.texts.map((t, i) => { const nx = pg.texts[i + 1]; return t.str + (!nx ? "" : t.para ? (nx.para === t.para ? "" : "\n") : newLine(t, nx) ? "\n" : farApart(t, nx) ? "\t" : " "); }).join(""));
     const allText = pages.map(pageText).join("\n\n");
-    const extra = [opts.title || "", file.name || "", opts.copy || ""].join(" ");
+    // The one product this file is about, if there is one: its colour leads, and its colours are fine on every page.
+    const about = doc.kind === "other" ? null : BRAND.productOfFile([opts.title || "", file.name || ""].join(" "), pages.length === 1 ? [pageText(pages[0]) + " " + (opts.copy || "")] : pages.map(pageText).filter((t) => !READY_SLIDE.test(t.replace(/\s+/g, " "))).slice(0, 2));
+    const extra = [opts.title || "", file.name || "", opts.copy || "", about ? about.name : ""].join(" ");
     const ctxFor = (w) => { const k = Number(String(w).replace(/\D/g, "")); const pg = pages.find((p) => p.n === k); return (pg ? pageText(pg) : allText) + " " + extra; };
     const label = (pg) => doc.kind === "docx" ? "the document" : doc.kind === "html" ? "the page" : (doc.kind === "pptx" ? "slide " : "page ") + (pg.slide || pg.n);
     const blind = doc.kind === "other";                   // nothing inside the file can be measured
@@ -875,6 +885,22 @@ const BRAND_CHECK = (() => {
     });
     const cf = BRAND.colourFindings(list, ctxFor);
     m.C1 = cf.measured.C1; m.C2 = cf.measured.C2;
+    // C2 · on one product's material that product's colour leads. The finished slides of our own deck template don't count: they stay as they are.
+    if (about) {
+      const own = BRAND.mainColours(about), lead = BRAND.leadColour(about), palette = BRAND.productColours(about);
+      const frame = ["slide", "document", "html"].includes(format) ? ["#1DC797", "#6E5CE1", "#6E5CFA"] : [];   // the corner shapes of our templates
+      const near = (hex, set, d) => set.some((c) => BRAND.dist(hex, c) <= d), brand = BRAND.primary.map((x) => x[1]).filter((x) => !BRAND.isNeutral(x)), others = {}; let mine = 0;
+      const ready = new Set(pages.length > 1 ? pages.filter((pg) => READY_SLIDE.test(pageText(pg).replace(/\s+/g, " "))).map(label) : []), judged = pages.some((pg) => !ready.has(label(pg)));
+      list.forEach((c) => { if (ready.has(c.where)) return; if (near(c.hex, own, 10)) { mine += c.count; return; } if (near(c.hex, palette, 8) || near(c.hex, frame, 6)) return; const b = BRAND.nearest(c.hex, brand); if (b.dist <= 8) others[b.hex] = (others[b.hex] || 0) + c.count; });
+      if (doc.kind === "image") pages.forEach((pg) => { if (!pg.px) return; mine = Math.max(mine, shareOf(pg.px, own)); brand.forEach((x) => { if (!near(x, own, 10) && !near(x, palette, 8)) others[x] = Math.max(others[x] || 0, shareOf(pg.px, [x])); }); });
+      const top = Object.entries(others).sort((x, y) => y[1] - x[1])[0], colour = BRAND.colourWords(lead);
+      facts.lead = { product: about.name, colour: lead, share: Number(mine.toFixed(2)), other: top ? top[0] : null, otherShare: top ? Number(top[1].toFixed(2)) : 0 };
+      if (judged && top && top[1] >= 0.3 && top[1] > mine) {
+        const said = m.C2.status === "fail" ? m.C2 : null, what = `This is about ${about.name}, but its main colour is ${BRAND.colourWords(top[0])}. The ${about.name} colour is ${colour}.`;
+        m.C2 = { status: "fail", evidence: (said ? said.evidence + " " : "") + what, where: said ? said.where : "", fix: `Use ${colour} for the coloured words, lines, icons and shapes.${format === "slide" ? " Leave the green and purple corner shapes as they are." : ""}` };
+      } else if (judged && mine < 0.05 && m.C2.status === "pass") m.C2 = { status: "unsure", evidence: `This is about ${about.name}, but we couldn't find its colour, ${colour}. Check by eye that it is there.`, where: "", fix: "" };
+      else if (judged && m.C2.status === "pass") m.C2.evidence = `The ${about.name} colour, ${colour}, leads.`;
+    }
     const smallOff = []; pages.forEach((pg) => smallOff.push(...BRAND.smallOffPalette(pg.colours || [], () => ctxFor(label(pg)))));
     if (smallOff.length) m.C1.evidence += ` There are also small areas of ${BRAND.joinWords(smallOff.slice(0, 4).map((o) => BRAND.colourWords(o.hex)))}. That's fine if they're part of a photo.`;
     facts.offPalette = cf.rows.filter((r) => r.kind !== "near").slice(0, 10); facts.nearPalette = cf.rows.filter((r) => r.kind === "near").slice(0, 6); facts.smallPalette = smallOff.slice(0, 8);

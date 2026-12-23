@@ -11,19 +11,33 @@ const BRAND_PROMPTS = (() => {
   // ---------- colour: which text colour reads well on which brand colour ----------
   const lum = (hex) => { const c = BRAND.hexRgb(hex).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
   const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-  const NAMES = {}; BRAND.primary.concat(BRAND.secondary).forEach(([n, hex]) => { NAMES[hex.toUpperCase()] = n; }); NAMES["#FFFFFF"] = "White"; NAMES["#000000"] = "Black";
+  const NAMES = {}; BRAND.products.forEach((p) => { if (p.leadName) NAMES[BRAND.leadColour(p).toUpperCase()] = p.leadName; });
+  BRAND.primary.concat(BRAND.secondary).forEach(([n, hex]) => { NAMES[hex.toUpperCase()] = n; }); NAMES["#FFFFFF"] = "White"; NAMES["#000000"] = "Black";
   const colourLabel = (hex) => (NAMES[hex.toUpperCase()] ? NAMES[hex.toUpperCase()] + " " : "") + hex;
+  /** Which product this piece is about: the one chosen in the list, or the only one the person's own words name. "none" means Recykal in general. */
+  function productFor(f) {
+    if (f.product) return BRAND.products.find((p) => p.name === f.product) || null;
+    const about = (t) => BRAND.productIn(t) || (/\bdeposits?\b/i.test(t) && /\b(bottles?|cans?|packs?|returns?|refunds?)\b/i.test(t) && !BRAND.products.some((p) => p.name !== "dDRS" && p.re.test(t)) ? BRAND.products.find((p) => p.name === "dDRS") : null);
+    const several = (t) => BRAND.products.filter((p) => p.re.test(t)).length > 1;
+    const topic = String(f.topic || ""), rest = Object.keys(f).filter((k) => !["topic", "product", "audience", "cta", "length", "pic", "scene"].includes(k)).map((k) => f[k]).join(" ");
+    return about(topic) || (several(topic) ? null : about(rest));
+  }
+  /** One product, one leading colour: every coloured part of the design is in it. Recykal in general has its own three main colours. */
+  function leadRule(pr) {
+    const lead = BRAND.leadColour(pr), others = ["#005DFF", "#1DC797", "#049769"].filter((c) => c !== lead).slice(0, 2);
+    return `This is about ${pr.name}, and ${colourLabel(lead)} is the ${pr.name} colour. It leads: every coloured word, number, line, icon and shape you add is in it. Don't use another Recykal colour, such as ${others.map(colourLabel).join(" or ")}, in its place.`;
+  }
   function colourRules(pr, format, titles) {
-    const main = pr ? pr.primary.filter((c) => !/^#(000000|FFFFFF)$/i.test(c)) : ["Bright Blue", "Bright Green", "Dark Green"].map((n) => byName(n)[1]);
-    const support = pr ? pr.secondary : [];
-    const all = main.concat(support);
+    const lead = BRAND.leadColour(pr), main = pr ? BRAND.mainColours(pr) : ["Bright Blue", "Bright Green", "Dark Green"].map((n) => byName(n)[1]);
+    const support = pr ? main.filter((c) => c !== lead).concat(pr.secondary) : [];
+    const all = pr ? [lead].concat(support) : main;
     const need = SOCIAL.includes(format) ? 3.5 : 4.5;   // text on posts and banners is large, so a little less contrast still reads well
     const whiteText = all.filter((c) => ratio(c, "#FFFFFF") >= need), blackText = all.filter((c) => ratio(c, "#FFFFFF") < need);
     const list = (a) => a.map(colourLabel).join(", ");
     return [
-      format === "slide" ? "Background: plain white #FFFFFF with black #000000 text. The cover and section slides stay black with white text, as on the template." : "Background: plain white #FFFFFF. Text: black #000000.",
-      `Colour for shapes and highlights: ${list(main)}.${main.length > 1 ? " Use one or two of them, not all." : ""}`,
-      support.length ? `Small touches only: ${list(support)}.` : `Small touches only, under ${BRAND.SECONDARY_SHARE}% of the design: ${list(["#F5F5F7", "#E5E5EA", "#D9E8E2"])}.`,
+      "Background: plain white #FFFFFF. Text: black #000000.",
+      pr ? leadRule(pr) : `Colour for shapes and highlights: ${list(main)}. Use one or two of them, not all.`,
+      support.length ? `Small touches only, never the main colour: ${list(support)}. Leave them out if the design doesn't need them.` : `Small touches only, under ${BRAND.SECONDARY_SHARE}% of the design: ${list(["#F5F5F7", "#E5E5EA", "#D9E8E2"])}.`,
       whiteText.length ? `White text is fine on: ${list(whiteText)}.` : null,
       blackText.length ? `Use black text on: ${list(blackText)}. ${titles && blackText.includes(titles) ? blackText.length > 1 ? `Never put these colours on white as text, except ${colourLabel(titles)} in large titles and numbers.` : "On white, use it as text only in large titles and numbers." : "Never put these colours on white as text."}` : null,
       "No other colours. No gradients, shadows, glows or see-through colour layers.",
@@ -232,7 +246,7 @@ const BRAND_PROMPTS = (() => {
   }
 
   /** The brand colour for this piece: the words in colour in the headline, the short line, the icons and the bar. It reads well on white and under white text. */
-  const tone = (pr) => (pr && pr.primary.find((c) => !/^#(000000|FFFFFF)$/i.test(c) && ratio(c, "#FFFFFF") >= 3.5)) || byName("Bright Blue")[1];
+  const tone = (pr) => BRAND.leadColour(pr);
   const line = (a) => a.filter(Boolean);
   function designSocial(format, use, f, pr) {
     const F0 = F[format], b = brief(use, f, pr, format), pic = picOf(use, f), px = F0.size.replace(/ \(.*/, ""), col = colourLabel(tone(pr)), steps = pic === "steps", many = use.many;
@@ -303,7 +317,7 @@ const BRAND_PROMPTS = (() => {
     use.parts.forEach((p) => {
       if (p === "Cover") {
         if (company) out.push("Template slide 1, the cover with the photos. Keep it exactly as it is.");
-        out.push(`${company ? "Title slide" : "Cover"}: copy template slide 20 (“Separator Slide”). Write the title of this presentation in the big line and one short line under it. If the title has a short form in it, the line under it says it in full. The big line has up to 15 letters and the line under it up to 22. If it's longer, break it into two lines. Both end well before the blue line. Change its photo. Put the white Recykal logo from slide 1 at the top left.`);
+        out.push(`${company ? "Title slide" : "Cover"}: copy template slide 20 (“Separator Slide”). Write the title of this presentation in the big line and one short line under it. If the title has a short form in it, the line under it says it in full. The big line has up to 15 letters and the line under it up to 22. If it's longer, break it into two lines. Both end well before the slanted line. Change its photo. Put the white Recykal logo from slide 1 at the top left.`);
       } else if (p === "About Recykal") keep(2);
       else if (p === "Thank You!") keep(17);
       else if (company && p === "Our solution") own.forEach(keep);
@@ -336,12 +350,18 @@ const BRAND_PROMPTS = (() => {
         "Copy the footer and the small Recykal logo at the top right from template slide 8 onto every new white slide, in the same place.",
         `Footer words: “Private & Confidential” and “© ${YEAR}, All rights reserved”.`]),
       block("Photos on new slides", [own ? `I have attached my own photos. Use them first. ${OWN_PHOTO}` : null, `Make a new realistic photo only for a new slide that has a photo in its layout, showing what that slide says. For example: ${stop(sceneOf(use, f, pr))}`, "The photo must show the thing its words are about. If the words say bottle, the bottle is easy to see in the photo.", "Keep the slanted shape of the template's photo. Crop to fit it, and never stretch. The slanted sides cut off the corners, so keep faces, hands and the main thing in the middle of the photo."].filter(Boolean).concat(photoLook(), PHOTO_OUT)),
-      block("Text and colours on new slides", ["Font: Poppins only. Keep the letter sizes of the template slide you copied. No text smaller than 11 pt, except the footer.", "Keep the template's own colours. Black text on white, white text on black."].concat(pr ? [`For a highlight, use ${pr.name === "EPR Platform" ? "EPR" : pr.name} colours: ${pr.primary.filter((c) => !/^#(000000|FFFFFF)$/i.test(c)).map(colourLabel).join(", ")}.`] : [])),
+      block("Text on new slides", ["Font: Poppins only. Keep the letter sizes of the template slide you copied. No text smaller than 11 pt, except the footer.", "Black text on white, white text on black."]),
+      block("Colours on new slides", pr ? [leadRule(pr),
+        "The green shape in the top left corner and the purple shape in the bottom right corner are Recykal's own frame. Keep them exactly as they are on every slide.",
+        `On each new slide, change the other blue, green and purple parts of the template to ${colourLabel(tone(pr))}: the slanted lines on slide 20, the rings around the icons on slide 23, the heading row of the table on slide 24, the line on slide 25, and the lines, dots and rings on slide 26. Don't move or resize them.`,
+        `Show it in the words too: on every new white slide, put the big numbers, or the one or two words of the title that matter most, in ${colourLabel(tone(pr))}. The rest of the title stays black.`,
+        "In a chart, this colour shows the thing you want people to see. Everything else is grey."]
+        : ["Keep the template's own colours."]),
       block("Wording on new slides", writing({}, "slide", pr)),
       block("Numbers you may use on new slides", ["For numbers about Recykal, use only these, word for word."].concat(facts(pr, use))),
       decide(),
       block("Check before you give it to me", ["Make a picture of every slide and look at each one at full size. Put each new slide next to the template slide it came from. It must look just as full and as tidy. If it looks plain or half empty, fix it.",
-        plan ? "The slides I asked you to keep look exactly the same as in the template." : null, "No sample text (“Lorem Ipsum”, “Temp 1”, “000000”) and no sample icon is left.", "No text is cut off, wraps badly or sits on top of something else.", "The PowerPoint file (.pptx) is attached to your answer, so I can download it."].filter(Boolean)),
+        plan ? "The slides I asked you to keep look exactly the same as in the template." : null, pr ? `On every new slide, the coloured lines, rings, headings and numbers are in ${colourLabel(tone(pr))}, and the two corner shapes are unchanged.` : null, "No sample text (“Lorem Ipsum”, “Temp 1”, “000000”) and no sample icon is left.", "No text is cut off, wraps badly or sits on top of something else.", "The PowerPoint file (.pptx) is attached to your answer, so I can download it."].filter(Boolean)),
     ];
   }
   function designDoc(use, f, pr) {
@@ -366,8 +386,8 @@ const BRAND_PROMPTS = (() => {
         "Leave the same space under every title (8 mm) and between sections (10 mm). A heading never sits alone at the bottom of a page. No page is less than half full, except the last one.",
         "Use Word's own bullets, headings and tables, so I can edit them. No text boxes for normal text."])),
       use.id === "letter" ? null : block("Pictures", manyPictures(use, f, pr, "section")),
-      block("Text", ["Font: Poppins only, in black #000000.", single ? null : "Title on the cover: 45 pt Bold.", "Page titles: 22 pt, first word Bold and the rest Regular, as in “**About** Recykal”.", "Headings: 18 pt Medium. Small headings: 12 pt Medium.", "Body text: 12 pt Regular (10 to 15 pt is fine). Short paragraphs of up to 4 lines.", "Links in Bright Blue #005DFF.", "No underlined, outlined or shadowed text."].filter(Boolean)),
-      block("Colours", [use.id === "letter" ? "Text stays black." : "Body text stays black. Use the main colour only where I said, and in charts."].concat(use.id === "letter" ? colourRules(pr).slice(1) : colourRules(pr, "document", tone(pr)).slice(1))),
+      block("Text", ["Font: Poppins only, in black #000000.", single ? null : "Title on the cover: 45 pt Bold.", "Page titles: 22 pt, first word Bold and the rest Regular, as in “**About** Recykal”.", "Headings: 18 pt Medium. Small headings: 12 pt Medium.", "Body text: 12 pt Regular (10 to 15 pt is fine). Short paragraphs of up to 4 lines.", pr && ratio(tone(pr), "#FFFFFF") >= 4.5 ? `Links in ${colourLabel(tone(pr))}.` : pr ? `Links in ${colourLabel(tone(pr))}, Semi Bold.` : "Links in Bright Blue #005DFF.", "No underlined, outlined or shadowed text."].filter(Boolean)),
+      block("Colours", [use.id === "letter" ? "Text stays black." : "Body text stays black. Use the main colour only where I said, and in charts. The green and purple corner shapes are Recykal's own frame, so they stay as they are."].concat(use.id === "letter" ? colourRules(pr).slice(1) : colourRules(pr, "document", tone(pr)).slice(1))),
       block("Wording", writing({}, "document", pr)),
       block("Numbers you may use", ["For numbers about Recykal, use only these, word for word."].concat(facts(pr, use))),
       decide(),
@@ -410,7 +430,7 @@ const BRAND_PROMPTS = (() => {
     if (picOf(use, f) === "steps") return [
       `Make one set of simple icons for ${format === "slide" ? "a slide" : F0.what} by Recykal, an Indian technology company that works on waste and recycling.`,
       block("What to show", [about ? `The steps of: ${stop(about)}` : "Three steps: a person buys a drink and pays a small deposit, returns the empty bottle, and gets the deposit back.", clean(f.details) ? `Details: ${clean(f.details)}` : null, STEP_AREA[format] && !STEP_AREA[format].row ? "One icon for each step, one below the other in a single column, with a short plain arrow pointing down between them." : "One icon for each step, side by side in one row, with a thin plain arrow between them.", depositSteps(use, f, pr)].filter(Boolean)),
-      block("How it should look", ["Simple outline icons, all in one style and one line thickness. Make them large: together they fill the picture from edge to edge.", `One colour only: ${colourLabel(pr ? pr.primary.find((c) => ratio(c, "#FFFFFF") >= 3) || "#000000" : "#005DFF")}, on plain white #FFFFFF.`, `Shape: ${F0.pic}. At least 2000 px wide.`, "No words. I will add them in Poppins."]),
+      block("How it should look", ["Simple outline icons, all in one style and one line thickness. Make them large: together they fill the picture from edge to edge.", `One colour only: ${colourLabel(tone(pr))}, on plain white #FFFFFF.`, `Shape: ${F0.pic}. At least 2000 px wide.`, "No words. I will add them in Poppins."]),
       block("Leave these out", ["Shadows, gradients, 3D effects, cartoon people and background shapes.", "Recycling symbols, bins and leaves, unless the steps are about them.", "Any logo."]),
     ];
     if (picOf(use, f) === "own") return [
@@ -447,11 +467,11 @@ const BRAND_PROMPTS = (() => {
   /** build({ format, use, get: "design" | "picture" | "words", fields: { topic, details, audience, cta, product, length } }) → the prompt as plain text. */
   function build(o) {
     const use = (USES[o.format] || []).find((u) => u.id === o.use) || USES[o.format][0]; const f = o.fields || {};
-    const pr = BRAND.products.find((p) => p.name === f.product) || null;
+    const pr = productFor(f);
     const parts = o.get === "picture" ? picture(o.format, use, f, pr) : o.get === "words" ? words(o.format, use, f, pr)
       : o.format === "slide" ? designSlides(use, f, pr) : o.format === "document" ? designDoc(use, f, pr) : o.format === "html" ? designHtml(use, f, pr) : designSocial(o.format, use, f, pr);
     return parts.filter(Boolean).join("\n\n").replace(/\*\*/g, "");
   }
   const count = Object.values(USES).reduce((n, l) => n + l.length, 0);
-  return { FORMATS: Object.keys(USES), USES, build, count, spec: F, tone: (name) => tone(BRAND.products.find((p) => p.name === name) || null), picOf, sceneOf: (o) => sceneOf(o.use, Object.assign({}, o.fields, { scene: "" }), BRAND.products.find((p) => p.name === o.product) || null) };
+  return { FORMATS: Object.keys(USES), USES, build, count, spec: F, productFor, colourLabel, tone: (pr) => tone(typeof pr === "string" ? BRAND.products.find((p) => p.name === pr) || null : pr || null), picOf, sceneOf: (o) => sceneOf(o.use, Object.assign({}, o.fields, { scene: "" }), productFor(Object.assign({}, o.fields, { product: o.product }))) };
 })();

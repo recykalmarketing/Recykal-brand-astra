@@ -26,12 +26,12 @@ const BRAND = (() => {
     { name: "EPR Platform", short: "EPR", re: /\b(EPR|extended producer responsibility)\b/i, primary: ["#005DFF"], secondary: ["#FB4A59", "#F5EFB9", "#48B16E"], ref: "p.13–14" },
     { name: "dDRS", short: "DRS", re: /\b(d?DRS|deposit refund)\b/i, primary: ["#049769"], secondary: ["#FFC484", "#FEF4EB", "#FC8B61"], ref: "p.15–16" },
     // Retearn Brand Guidelines p.8: primary Royal Purple and Muted Magenta; secondary Soft Violet, Forest Green and Skyline Blue.
-    { name: "Retearn", short: "Retearn", re: /\b(retearn|reklaim)\b/i, primary: ["#6A398C", "#9C539C"], secondary: ["#A16DC9", "#5B8563", "#00B4D8"], ref: "Retearn guidelines p.8" },
+    { name: "Retearn", short: "Retearn", re: /\b(retearn|reklaim)\b/i, primary: ["#6A398C", "#9C539C"], secondary: ["#A16DC9", "#5B8563", "#00B4D8"], leadName: "Royal Purple", ref: "Retearn guidelines p.8" },
     { name: "Restyle", short: "Restyle", re: /\brestyle\b/i, primary: ["#0000AF", "#3E7D44", "#6A7F8A"], secondary: ["#02A0DD", "#03BADF", "#E5FF76", "#BACCD3"], pastel: ["#96E8FB", "#C0F2F9"], ref: "p.17–19" },
-    { name: "Rethink+", short: "Rethink+", re: /\brethink\s?\+?/i, primary: ["#6E5CFA", "#DF6347"], secondary: ["#468646", "#FFC20D", "#FFA800"], ref: "p.20–21" },
+    { name: "Rethink+", short: "Rethink+", re: /\brethink\s?\+?/i, primary: ["#6E5CFA", "#DF6347"], secondary: ["#468646", "#FFC20D", "#FFA800"], leadName: "Violet", ref: "p.20–21" },
     // Not in the Marketing Brand Guidelines; kept from the earlier Recykal brand kit at the brand team's request.
     { name: "Rezolv", short: "Rezolv", re: /\brezolv\b/i, primary: ["#024CBA"], secondary: ["#3AABDD", "#14B8A6", "#B6E3C3"], ref: "earlier brand kit" },
-    { name: "Smart Center", short: "Smart Center", re: /\bsmart cent(er|re)s?\b/i, primary: ["#2F8D6A"], secondary: ["#48B16E", "#C2E7DD", "#B4D7B9"], ref: "earlier brand kit" },
+    { name: "Smart Center", short: "Smart Center", re: /\bsmart cent(er|re)s?\b/i, primary: ["#2F8D6A"], secondary: ["#48B16E", "#C2E7DD", "#B4D7B9"], leadName: "Green", ref: "earlier brand kit" },
   ];
   // Accents built into the master deck itself (Deck 1–17): allowed everywhere.
   const templateAccents = ["#FFFFFF", "#6E5CE1", "#6E5CFA", "#34AB8B", "#F6F8FB", "#F3F3F3"];   // master deck and 2026 template accents
@@ -55,7 +55,7 @@ const BRAND = (() => {
     { id: "L7", g: "logo", sev: "major", t: "Product logos as supplied", d: "Product lockups and app icons (Marketplace Seller/Buyer, EPR Platform, dDRS, Retearn, Restyle, Rethink+) used exactly as supplied, with the product name in its product colour. Mark n/a if none appear.", ref: "p.11–21" },
 
     { id: "C1", g: "colour", sev: "critical", m: true, t: "Recykal palette only", d: "Every colour comes from the primary palette, the secondary palette (accents only, at most 10% of the design), white, neutral greys, or the palette of the product being shown.", ref: "p.10, RM §3" },
-    { id: "C2", g: "colour", sev: "major", m: true, t: "Product colours stay with their product", d: "A product palette is used only on that product's material, e.g. the EPR Platform red #FB4A59 doesn't belong on a Marketplace slide.", ref: "p.12–21; Rezolv and Smart Center from the earlier brand kit" },
+    { id: "C2", g: "colour", sev: "major", m: true, t: "The product's own colour leads", d: "On material about one product, that product's primary colour is the main colour, e.g. Dark Green #049769 for dDRS. A product palette is used only on that product's material, e.g. the EPR Platform red #FB4A59 doesn't belong on a Marketplace slide.", ref: "p.12–21; Rezolv and Smart Center from the earlier brand kit" },
     { id: "C3", g: "colour", sev: "major", m: true, t: "No unapproved gradients", d: "Solid colours only. The one approved gradient is Rethink+ purple #6E5CFA to coral #DF6347, on Rethink+ material.", ref: "p.8, p.21" },
     { id: "C4", g: "colour", sev: "minor", m: true, t: "Readable contrast", d: "Text is easy to read against its background (aim for 4.5:1 for body text).", ref: "p.10" },
 
@@ -274,6 +274,20 @@ const BRAND = (() => {
   const isNeutral = (hex) => { const l = lab(hex); return Math.hypot(l[1], l[2]) <= 10; };
   const productColours = (p) => p.primary.concat(p.secondary, p.pastel || []);
   const primaryHex = primary.map((p) => p[1]);
+  // ---------- the colour that leads on anything about one product: the first primary colour of that product ----------
+  const lum = (hex) => { const c = hexRgb(hex).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const mainColours = (p) => p.primary.filter((c) => !/^#(000000|FFFFFF)$/i.test(c));
+  /** It has to read well on white and under white text. Without a product: Bright Blue. */
+  const leadColour = (p) => (p && mainColours(p).find((c) => 1.05 / (lum(c) + 0.05) >= 3.5)) || "#005DFF";
+  const productsIn = (text) => { const t = String(text || "").replace(/[_-]+/g, " "); return products.filter((p) => p.re.test(t)); };
+  /** The one product a text is about, or null when it names none or several. */
+  const productIn = (text) => { const l = productsIn(text); return l.length === 1 ? l[0] : null; };
+  /** The one product a file is about: from its title, or else from its first two pages. Null for company material. */
+  function productOfFile(title, firstPages) {
+    const named = productsIn(title); if (named.length) return named.length === 1 ? named[0] : null;
+    for (const t of firstPages) { const n = productsIn(t); if (n.length) return n.length === 1 ? n[0] : null; }
+    return null;
+  }
   const secondaryHex = secondary.map((p) => p[1]);
   /** Classify one colour used in a place whose text is `context`. → {kind: ok|near|product|off, nearest, product} */
   function classifyColour(hex, context) {
@@ -291,6 +305,7 @@ const BRAND = (() => {
 
   /** An everyday name for a colour, such as “dark blue”, so nobody has to read a colour code. */
   function plainColour(hex) {
+    const own = products.find((p) => p.leadName && leadColour(p).toUpperCase() === String(hex).toUpperCase()); if (own) return own.leadName;
     const known = primary.concat(secondary).filter((p) => p[1].toUpperCase() === String(hex).toUpperCase())[0]; if (known) return known[0];
     const [r, g, b] = hexRgb(hex).map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
     const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
@@ -370,6 +385,6 @@ const BRAND = (() => {
     return { score: score, decision: decision, held: held, qc: qc, deductions: deductions, needsHuman: needsHuman };
   }
 
-  return { colourFindings, copyMeasured, PIXEL_MIN_PCT, smallOffPalette, plainColour, colourWords, joinWords, primary, secondary, SECONDARY_SHARE, products, templateAccents, gradients, contact, year, groups, rules, ruleById, POINTS, CAP, facts, copyRules, ACRONYMS,
+  return { leadColour, mainColours, productIn, productOfFile, colourFindings, copyMeasured, PIXEL_MIN_PCT, smallOffPalette, plainColour, colourWords, joinWords, primary, secondary, SECONDARY_SHARE, products, templateAccents, gradients, contact, year, groups, rules, ruleById, POINTS, CAP, facts, copyRules, ACRONYMS,
     checkCopy, classifyColour, evaluate, hexRgb, dist, nearest, isNeutral, productColours };
 })();

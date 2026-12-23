@@ -81,6 +81,9 @@ a { color: var(--accent); }
 .lg-access[hidden] { display: none; }
 .lg-access .btn { justify-self: start; }
 .team-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.pl-lead { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.pl-lead b { color: var(--fg); }
+.pl-dot { flex: none; width: 18px; height: 18px; border-radius: 6px; border: 1px solid var(--line); }
 .sys-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--line); }
 .sys-row .who { display: grid; gap: 4px; flex: 1 1 220px; min-width: 0; }
 .sys-row .who span { font-size: 12.5px; color: var(--muted); }
@@ -662,12 +665,12 @@ const BRAND = (() => {
     { name: "EPR Platform", short: "EPR", re: /\b(EPR|extended producer responsibility)\b/i, primary: ["#005DFF"], secondary: ["#FB4A59", "#F5EFB9", "#48B16E"], ref: "p.13–14" },
     { name: "dDRS", short: "DRS", re: /\b(d?DRS|deposit refund)\b/i, primary: ["#049769"], secondary: ["#FFC484", "#FEF4EB", "#FC8B61"], ref: "p.15–16" },
     // Retearn Brand Guidelines p.8: primary Royal Purple and Muted Magenta; secondary Soft Violet, Forest Green and Skyline Blue.
-    { name: "Retearn", short: "Retearn", re: /\b(retearn|reklaim)\b/i, primary: ["#6A398C", "#9C539C"], secondary: ["#A16DC9", "#5B8563", "#00B4D8"], ref: "Retearn guidelines p.8" },
+    { name: "Retearn", short: "Retearn", re: /\b(retearn|reklaim)\b/i, primary: ["#6A398C", "#9C539C"], secondary: ["#A16DC9", "#5B8563", "#00B4D8"], leadName: "Royal Purple", ref: "Retearn guidelines p.8" },
     { name: "Restyle", short: "Restyle", re: /\brestyle\b/i, primary: ["#0000AF", "#3E7D44", "#6A7F8A"], secondary: ["#02A0DD", "#03BADF", "#E5FF76", "#BACCD3"], pastel: ["#96E8FB", "#C0F2F9"], ref: "p.17–19" },
-    { name: "Rethink+", short: "Rethink+", re: /\brethink\s?\+?/i, primary: ["#6E5CFA", "#DF6347"], secondary: ["#468646", "#FFC20D", "#FFA800"], ref: "p.20–21" },
+    { name: "Rethink+", short: "Rethink+", re: /\brethink\s?\+?/i, primary: ["#6E5CFA", "#DF6347"], secondary: ["#468646", "#FFC20D", "#FFA800"], leadName: "Violet", ref: "p.20–21" },
     // Not in the Marketing Brand Guidelines; kept from the earlier Recykal brand kit at the brand team's request.
     { name: "Rezolv", short: "Rezolv", re: /\brezolv\b/i, primary: ["#024CBA"], secondary: ["#3AABDD", "#14B8A6", "#B6E3C3"], ref: "earlier brand kit" },
-    { name: "Smart Center", short: "Smart Center", re: /\bsmart cent(er|re)s?\b/i, primary: ["#2F8D6A"], secondary: ["#48B16E", "#C2E7DD", "#B4D7B9"], ref: "earlier brand kit" },
+    { name: "Smart Center", short: "Smart Center", re: /\bsmart cent(er|re)s?\b/i, primary: ["#2F8D6A"], secondary: ["#48B16E", "#C2E7DD", "#B4D7B9"], leadName: "Green", ref: "earlier brand kit" },
   ];
   // Accents built into the master deck itself (Deck 1–17): allowed everywhere.
   const templateAccents = ["#FFFFFF", "#6E5CE1", "#6E5CFA", "#34AB8B", "#F6F8FB", "#F3F3F3"];   // master deck and 2026 template accents
@@ -691,7 +694,7 @@ const BRAND = (() => {
     { id: "L7", g: "logo", sev: "major", t: "Product logos as supplied", d: "Product lockups and app icons (Marketplace Seller/Buyer, EPR Platform, dDRS, Retearn, Restyle, Rethink+) used exactly as supplied, with the product name in its product colour. Mark n/a if none appear.", ref: "p.11–21" },
 
     { id: "C1", g: "colour", sev: "critical", m: true, t: "Recykal palette only", d: "Every colour comes from the primary palette, the secondary palette (accents only, at most 10% of the design), white, neutral greys, or the palette of the product being shown.", ref: "p.10, RM §3" },
-    { id: "C2", g: "colour", sev: "major", m: true, t: "Product colours stay with their product", d: "A product palette is used only on that product's material, e.g. the EPR Platform red #FB4A59 doesn't belong on a Marketplace slide.", ref: "p.12–21; Rezolv and Smart Center from the earlier brand kit" },
+    { id: "C2", g: "colour", sev: "major", m: true, t: "The product's own colour leads", d: "On material about one product, that product's primary colour is the main colour, e.g. Dark Green #049769 for dDRS. A product palette is used only on that product's material, e.g. the EPR Platform red #FB4A59 doesn't belong on a Marketplace slide.", ref: "p.12–21; Rezolv and Smart Center from the earlier brand kit" },
     { id: "C3", g: "colour", sev: "major", m: true, t: "No unapproved gradients", d: "Solid colours only. The one approved gradient is Rethink+ purple #6E5CFA to coral #DF6347, on Rethink+ material.", ref: "p.8, p.21" },
     { id: "C4", g: "colour", sev: "minor", m: true, t: "Readable contrast", d: "Text is easy to read against its background (aim for 4.5:1 for body text).", ref: "p.10" },
 
@@ -910,6 +913,20 @@ const BRAND = (() => {
   const isNeutral = (hex) => { const l = lab(hex); return Math.hypot(l[1], l[2]) <= 10; };
   const productColours = (p) => p.primary.concat(p.secondary, p.pastel || []);
   const primaryHex = primary.map((p) => p[1]);
+  // ---------- the colour that leads on anything about one product: the first primary colour of that product ----------
+  const lum = (hex) => { const c = hexRgb(hex).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const mainColours = (p) => p.primary.filter((c) => !/^#(000000|FFFFFF)$/i.test(c));
+  /** It has to read well on white and under white text. Without a product: Bright Blue. */
+  const leadColour = (p) => (p && mainColours(p).find((c) => 1.05 / (lum(c) + 0.05) >= 3.5)) || "#005DFF";
+  const productsIn = (text) => { const t = String(text || "").replace(/[_-]+/g, " "); return products.filter((p) => p.re.test(t)); };
+  /** The one product a text is about, or null when it names none or several. */
+  const productIn = (text) => { const l = productsIn(text); return l.length === 1 ? l[0] : null; };
+  /** The one product a file is about: from its title, or else from its first two pages. Null for company material. */
+  function productOfFile(title, firstPages) {
+    const named = productsIn(title); if (named.length) return named.length === 1 ? named[0] : null;
+    for (const t of firstPages) { const n = productsIn(t); if (n.length) return n.length === 1 ? n[0] : null; }
+    return null;
+  }
   const secondaryHex = secondary.map((p) => p[1]);
   /** Classify one colour used in a place whose text is `context`. → {kind: ok|near|product|off, nearest, product} */
   function classifyColour(hex, context) {
@@ -927,6 +944,7 @@ const BRAND = (() => {
 
   /** An everyday name for a colour, such as “dark blue”, so nobody has to read a colour code. */
   function plainColour(hex) {
+    const own = products.find((p) => p.leadName && leadColour(p).toUpperCase() === String(hex).toUpperCase()); if (own) return own.leadName;
     const known = primary.concat(secondary).filter((p) => p[1].toUpperCase() === String(hex).toUpperCase())[0]; if (known) return known[0];
     const [r, g, b] = hexRgb(hex).map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
     const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
@@ -1006,7 +1024,7 @@ const BRAND = (() => {
     return { score: score, decision: decision, held: held, qc: qc, deductions: deductions, needsHuman: needsHuman };
   }
 
-  return { colourFindings, copyMeasured, PIXEL_MIN_PCT, smallOffPalette, plainColour, colourWords, joinWords, primary, secondary, SECONDARY_SHARE, products, templateAccents, gradients, contact, year, groups, rules, ruleById, POINTS, CAP, facts, copyRules, ACRONYMS,
+  return { leadColour, mainColours, productIn, productOfFile, colourFindings, copyMeasured, PIXEL_MIN_PCT, smallOffPalette, plainColour, colourWords, joinWords, primary, secondary, SECONDARY_SHARE, products, templateAccents, gradients, contact, year, groups, rules, ruleById, POINTS, CAP, facts, copyRules, ACRONYMS,
     checkCopy, classifyColour, evaluate, hexRgb, dist, nearest, isNeutral, productColours };
 })();
 
@@ -1079,6 +1097,14 @@ const BRAND_CHECK = (() => {
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
     const ctx = cv.getContext("2d", { willReadFrequently: true }); ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, W, H); ctx.drawImage(source, 0, 0, W, H);
     return { data: ctx.getImageData(0, 0, W, H).data, W, H };
+  }
+  // One telling phrase from each finished slide of the Recykal Brand Deck Template.
+  const READY_SLIDE = /one billion people|three modes of operation|comes back, and gets used again|nominal refundable deposit|cloud-based, ai-powered platform|hardware arm, the physical|compliance, traceability and trust|an ai-powered b2b marketplace|marketplace for refurbished it|infrastructure vertical builds|co-processed in cement kilns|environmental policy approach|reach out to us on|red abby/i;
+  /** Share of the page (in %) that is one of these colours, letters included. Finds a coloured headline that is too thin to count as a flat area. */
+  function shareOf(px, hexes) {
+    const { data: d, W, H } = px, want = hexes.map((x) => BRAND.hexRgb(x)), step = Math.max(1, Math.round(Math.max(W, H) / 700)); let n = 0, total = 0;
+    for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) { const i = (y * W + x) * 4; total++; if (want.some((c) => Math.abs(d[i] - c[0]) <= 14 && Math.abs(d[i + 1] - c[1]) <= 14 && Math.abs(d[i + 2] - c[2]) <= 14)) n++; }
+    return 100 * n / total;
   }
   /** Flat design colours (fills and panels, not photo texture or anti-aliased edges) by share of the page. */
   function flatColours(px, where, skip) {
@@ -1847,9 +1873,11 @@ const BRAND_CHECK = (() => {
     const newLine = (t, nx) => t.eol || (nx.y != null && t.y != null && Math.abs(nx.y - t.y) > Math.max(t.h || 0, nx.h || 0) * 0.6);
     // Two columns side by side: a tab, so "Exempt   Exempt" in a table doesn't read as a word written twice.
     const farApart = (t, nx) => nx.x != null && t.x != null && t.w && doc.w && doc.h && (nx.x - t.x - t.w) * doc.w > Math.max(t.h || 0, nx.h || 0) * doc.h * 1.2;
-    const pageText = (pg) => plainLetters(!pg.texts.length && pg.ocrText ? pg.ocrText : pg.texts.map((t, i) => { const nx = pg.texts[i + 1]; return t.str + (!nx ? "" : t.para ? (nx.para === t.para ? "" : "\n") : newLine(t, nx) ? "\n" : farApart(t, nx) ? "\t" : " "); }).join(""));
+    const pageText = (pg) => plainLetters(!pg.texts.length && pg.ocrText ? pg.ocrText.replace(/\bRecykal\. (?=Market\b)/g, "Recykal.") : pg.texts.map((t, i) => { const nx = pg.texts[i + 1]; return t.str + (!nx ? "" : t.para ? (nx.para === t.para ? "" : "\n") : newLine(t, nx) ? "\n" : farApart(t, nx) ? "\t" : " "); }).join(""));
     const allText = pages.map(pageText).join("\n\n");
-    const extra = [opts.title || "", file.name || "", opts.copy || ""].join(" ");
+    // The one product this file is about, if there is one: its colour leads, and its colours are fine on every page.
+    const about = doc.kind === "other" ? null : BRAND.productOfFile([opts.title || "", file.name || ""].join(" "), pages.length === 1 ? [pageText(pages[0]) + " " + (opts.copy || "")] : pages.map(pageText).filter((t) => !READY_SLIDE.test(t.replace(/\s+/g, " "))).slice(0, 2));
+    const extra = [opts.title || "", file.name || "", opts.copy || "", about ? about.name : ""].join(" ");
     const ctxFor = (w) => { const k = Number(String(w).replace(/\D/g, "")); const pg = pages.find((p) => p.n === k); return (pg ? pageText(pg) : allText) + " " + extra; };
     const label = (pg) => doc.kind === "docx" ? "the document" : doc.kind === "html" ? "the page" : (doc.kind === "pptx" ? "slide " : "page ") + (pg.slide || pg.n);
     const blind = doc.kind === "other";                   // nothing inside the file can be measured
@@ -1887,6 +1915,22 @@ const BRAND_CHECK = (() => {
     });
     const cf = BRAND.colourFindings(list, ctxFor);
     m.C1 = cf.measured.C1; m.C2 = cf.measured.C2;
+    // C2 · on one product's material that product's colour leads. The finished slides of our own deck template don't count: they stay as they are.
+    if (about) {
+      const own = BRAND.mainColours(about), lead = BRAND.leadColour(about), palette = BRAND.productColours(about);
+      const frame = ["slide", "document", "html"].includes(format) ? ["#1DC797", "#6E5CE1", "#6E5CFA"] : [];   // the corner shapes of our templates
+      const near = (hex, set, d) => set.some((c) => BRAND.dist(hex, c) <= d), brand = BRAND.primary.map((x) => x[1]).filter((x) => !BRAND.isNeutral(x)), others = {}; let mine = 0;
+      const ready = new Set(pages.length > 1 ? pages.filter((pg) => READY_SLIDE.test(pageText(pg).replace(/\s+/g, " "))).map(label) : []), judged = pages.some((pg) => !ready.has(label(pg)));
+      list.forEach((c) => { if (ready.has(c.where)) return; if (near(c.hex, own, 10)) { mine += c.count; return; } if (near(c.hex, palette, 8) || near(c.hex, frame, 6)) return; const b = BRAND.nearest(c.hex, brand); if (b.dist <= 8) others[b.hex] = (others[b.hex] || 0) + c.count; });
+      if (doc.kind === "image") pages.forEach((pg) => { if (!pg.px) return; mine = Math.max(mine, shareOf(pg.px, own)); brand.forEach((x) => { if (!near(x, own, 10) && !near(x, palette, 8)) others[x] = Math.max(others[x] || 0, shareOf(pg.px, [x])); }); });
+      const top = Object.entries(others).sort((x, y) => y[1] - x[1])[0], colour = BRAND.colourWords(lead);
+      facts.lead = { product: about.name, colour: lead, share: Number(mine.toFixed(2)), other: top ? top[0] : null, otherShare: top ? Number(top[1].toFixed(2)) : 0 };
+      if (judged && top && top[1] >= 0.3 && top[1] > mine) {
+        const said = m.C2.status === "fail" ? m.C2 : null, what = `This is about ${about.name}, but its main colour is ${BRAND.colourWords(top[0])}. The ${about.name} colour is ${colour}.`;
+        m.C2 = { status: "fail", evidence: (said ? said.evidence + " " : "") + what, where: said ? said.where : "", fix: `Use ${colour} for the coloured words, lines, icons and shapes.${format === "slide" ? " Leave the green and purple corner shapes as they are." : ""}` };
+      } else if (judged && mine < 0.05 && m.C2.status === "pass") m.C2 = { status: "unsure", evidence: `This is about ${about.name}, but we couldn't find its colour, ${colour}. Check by eye that it is there.`, where: "", fix: "" };
+      else if (judged && m.C2.status === "pass") m.C2.evidence = `The ${about.name} colour, ${colour}, leads.`;
+    }
     const smallOff = []; pages.forEach((pg) => smallOff.push(...BRAND.smallOffPalette(pg.colours || [], () => ctxFor(label(pg)))));
     if (smallOff.length) m.C1.evidence += ` There are also small areas of ${BRAND.joinWords(smallOff.slice(0, 4).map((o) => BRAND.colourWords(o.hex)))}. That's fine if they're part of a photo.`;
     facts.offPalette = cf.rows.filter((r) => r.kind !== "near").slice(0, 10); facts.nearPalette = cf.rows.filter((r) => r.kind === "near").slice(0, 6); facts.smallPalette = smallOff.slice(0, 8);
@@ -2228,19 +2272,33 @@ const BRAND_PROMPTS = (() => {
   // ---------- colour: which text colour reads well on which brand colour ----------
   const lum = (hex) => { const c = BRAND.hexRgb(hex).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
   const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-  const NAMES = {}; BRAND.primary.concat(BRAND.secondary).forEach(([n, hex]) => { NAMES[hex.toUpperCase()] = n; }); NAMES["#FFFFFF"] = "White"; NAMES["#000000"] = "Black";
+  const NAMES = {}; BRAND.products.forEach((p) => { if (p.leadName) NAMES[BRAND.leadColour(p).toUpperCase()] = p.leadName; });
+  BRAND.primary.concat(BRAND.secondary).forEach(([n, hex]) => { NAMES[hex.toUpperCase()] = n; }); NAMES["#FFFFFF"] = "White"; NAMES["#000000"] = "Black";
   const colourLabel = (hex) => (NAMES[hex.toUpperCase()] ? NAMES[hex.toUpperCase()] + " " : "") + hex;
+  /** Which product this piece is about: the one chosen in the list, or the only one the person's own words name. "none" means Recykal in general. */
+  function productFor(f) {
+    if (f.product) return BRAND.products.find((p) => p.name === f.product) || null;
+    const about = (t) => BRAND.productIn(t) || (/\bdeposits?\b/i.test(t) && /\b(bottles?|cans?|packs?|returns?|refunds?)\b/i.test(t) && !BRAND.products.some((p) => p.name !== "dDRS" && p.re.test(t)) ? BRAND.products.find((p) => p.name === "dDRS") : null);
+    const several = (t) => BRAND.products.filter((p) => p.re.test(t)).length > 1;
+    const topic = String(f.topic || ""), rest = Object.keys(f).filter((k) => !["topic", "product", "audience", "cta", "length", "pic", "scene"].includes(k)).map((k) => f[k]).join(" ");
+    return about(topic) || (several(topic) ? null : about(rest));
+  }
+  /** One product, one leading colour: every coloured part of the design is in it. Recykal in general has its own three main colours. */
+  function leadRule(pr) {
+    const lead = BRAND.leadColour(pr), others = ["#005DFF", "#1DC797", "#049769"].filter((c) => c !== lead).slice(0, 2);
+    return `This is about ${pr.name}, and ${colourLabel(lead)} is the ${pr.name} colour. It leads: every coloured word, number, line, icon and shape you add is in it. Don't use another Recykal colour, such as ${others.map(colourLabel).join(" or ")}, in its place.`;
+  }
   function colourRules(pr, format, titles) {
-    const main = pr ? pr.primary.filter((c) => !/^#(000000|FFFFFF)$/i.test(c)) : ["Bright Blue", "Bright Green", "Dark Green"].map((n) => byName(n)[1]);
-    const support = pr ? pr.secondary : [];
-    const all = main.concat(support);
+    const lead = BRAND.leadColour(pr), main = pr ? BRAND.mainColours(pr) : ["Bright Blue", "Bright Green", "Dark Green"].map((n) => byName(n)[1]);
+    const support = pr ? main.filter((c) => c !== lead).concat(pr.secondary) : [];
+    const all = pr ? [lead].concat(support) : main;
     const need = SOCIAL.includes(format) ? 3.5 : 4.5;   // text on posts and banners is large, so a little less contrast still reads well
     const whiteText = all.filter((c) => ratio(c, "#FFFFFF") >= need), blackText = all.filter((c) => ratio(c, "#FFFFFF") < need);
     const list = (a) => a.map(colourLabel).join(", ");
     return [
-      format === "slide" ? "Background: plain white #FFFFFF with black #000000 text. The cover and section slides stay black with white text, as on the template." : "Background: plain white #FFFFFF. Text: black #000000.",
-      `Colour for shapes and highlights: ${list(main)}.${main.length > 1 ? " Use one or two of them, not all." : ""}`,
-      support.length ? `Small touches only: ${list(support)}.` : `Small touches only, under ${BRAND.SECONDARY_SHARE}% of the design: ${list(["#F5F5F7", "#E5E5EA", "#D9E8E2"])}.`,
+      "Background: plain white #FFFFFF. Text: black #000000.",
+      pr ? leadRule(pr) : `Colour for shapes and highlights: ${list(main)}. Use one or two of them, not all.`,
+      support.length ? `Small touches only, never the main colour: ${list(support)}. Leave them out if the design doesn't need them.` : `Small touches only, under ${BRAND.SECONDARY_SHARE}% of the design: ${list(["#F5F5F7", "#E5E5EA", "#D9E8E2"])}.`,
       whiteText.length ? `White text is fine on: ${list(whiteText)}.` : null,
       blackText.length ? `Use black text on: ${list(blackText)}. ${titles && blackText.includes(titles) ? blackText.length > 1 ? `Never put these colours on white as text, except ${colourLabel(titles)} in large titles and numbers.` : "On white, use it as text only in large titles and numbers." : "Never put these colours on white as text."}` : null,
       "No other colours. No gradients, shadows, glows or see-through colour layers.",
@@ -2449,7 +2507,7 @@ const BRAND_PROMPTS = (() => {
   }
 
   /** The brand colour for this piece: the words in colour in the headline, the short line, the icons and the bar. It reads well on white and under white text. */
-  const tone = (pr) => (pr && pr.primary.find((c) => !/^#(000000|FFFFFF)$/i.test(c) && ratio(c, "#FFFFFF") >= 3.5)) || byName("Bright Blue")[1];
+  const tone = (pr) => BRAND.leadColour(pr);
   const line = (a) => a.filter(Boolean);
   function designSocial(format, use, f, pr) {
     const F0 = F[format], b = brief(use, f, pr, format), pic = picOf(use, f), px = F0.size.replace(/ \(.*/, ""), col = colourLabel(tone(pr)), steps = pic === "steps", many = use.many;
@@ -2520,7 +2578,7 @@ const BRAND_PROMPTS = (() => {
     use.parts.forEach((p) => {
       if (p === "Cover") {
         if (company) out.push("Template slide 1, the cover with the photos. Keep it exactly as it is.");
-        out.push(`${company ? "Title slide" : "Cover"}: copy template slide 20 (“Separator Slide”). Write the title of this presentation in the big line and one short line under it. If the title has a short form in it, the line under it says it in full. The big line has up to 15 letters and the line under it up to 22. If it's longer, break it into two lines. Both end well before the blue line. Change its photo. Put the white Recykal logo from slide 1 at the top left.`);
+        out.push(`${company ? "Title slide" : "Cover"}: copy template slide 20 (“Separator Slide”). Write the title of this presentation in the big line and one short line under it. If the title has a short form in it, the line under it says it in full. The big line has up to 15 letters and the line under it up to 22. If it's longer, break it into two lines. Both end well before the slanted line. Change its photo. Put the white Recykal logo from slide 1 at the top left.`);
       } else if (p === "About Recykal") keep(2);
       else if (p === "Thank You!") keep(17);
       else if (company && p === "Our solution") own.forEach(keep);
@@ -2553,12 +2611,18 @@ const BRAND_PROMPTS = (() => {
         "Copy the footer and the small Recykal logo at the top right from template slide 8 onto every new white slide, in the same place.",
         `Footer words: “Private & Confidential” and “© ${YEAR}, All rights reserved”.`]),
       block("Photos on new slides", [own ? `I have attached my own photos. Use them first. ${OWN_PHOTO}` : null, `Make a new realistic photo only for a new slide that has a photo in its layout, showing what that slide says. For example: ${stop(sceneOf(use, f, pr))}`, "The photo must show the thing its words are about. If the words say bottle, the bottle is easy to see in the photo.", "Keep the slanted shape of the template's photo. Crop to fit it, and never stretch. The slanted sides cut off the corners, so keep faces, hands and the main thing in the middle of the photo."].filter(Boolean).concat(photoLook(), PHOTO_OUT)),
-      block("Text and colours on new slides", ["Font: Poppins only. Keep the letter sizes of the template slide you copied. No text smaller than 11 pt, except the footer.", "Keep the template's own colours. Black text on white, white text on black."].concat(pr ? [`For a highlight, use ${pr.name === "EPR Platform" ? "EPR" : pr.name} colours: ${pr.primary.filter((c) => !/^#(000000|FFFFFF)$/i.test(c)).map(colourLabel).join(", ")}.`] : [])),
+      block("Text on new slides", ["Font: Poppins only. Keep the letter sizes of the template slide you copied. No text smaller than 11 pt, except the footer.", "Black text on white, white text on black."]),
+      block("Colours on new slides", pr ? [leadRule(pr),
+        "The green shape in the top left corner and the purple shape in the bottom right corner are Recykal's own frame. Keep them exactly as they are on every slide.",
+        `On each new slide, change the other blue, green and purple parts of the template to ${colourLabel(tone(pr))}: the slanted lines on slide 20, the rings around the icons on slide 23, the heading row of the table on slide 24, the line on slide 25, and the lines, dots and rings on slide 26. Don't move or resize them.`,
+        `Show it in the words too: on every new white slide, put the big numbers, or the one or two words of the title that matter most, in ${colourLabel(tone(pr))}. The rest of the title stays black.`,
+        "In a chart, this colour shows the thing you want people to see. Everything else is grey."]
+        : ["Keep the template's own colours."]),
       block("Wording on new slides", writing({}, "slide", pr)),
       block("Numbers you may use on new slides", ["For numbers about Recykal, use only these, word for word."].concat(facts(pr, use))),
       decide(),
       block("Check before you give it to me", ["Make a picture of every slide and look at each one at full size. Put each new slide next to the template slide it came from. It must look just as full and as tidy. If it looks plain or half empty, fix it.",
-        plan ? "The slides I asked you to keep look exactly the same as in the template." : null, "No sample text (“Lorem Ipsum”, “Temp 1”, “000000”) and no sample icon is left.", "No text is cut off, wraps badly or sits on top of something else.", "The PowerPoint file (.pptx) is attached to your answer, so I can download it."].filter(Boolean)),
+        plan ? "The slides I asked you to keep look exactly the same as in the template." : null, pr ? `On every new slide, the coloured lines, rings, headings and numbers are in ${colourLabel(tone(pr))}, and the two corner shapes are unchanged.` : null, "No sample text (“Lorem Ipsum”, “Temp 1”, “000000”) and no sample icon is left.", "No text is cut off, wraps badly or sits on top of something else.", "The PowerPoint file (.pptx) is attached to your answer, so I can download it."].filter(Boolean)),
     ];
   }
   function designDoc(use, f, pr) {
@@ -2583,8 +2647,8 @@ const BRAND_PROMPTS = (() => {
         "Leave the same space under every title (8 mm) and between sections (10 mm). A heading never sits alone at the bottom of a page. No page is less than half full, except the last one.",
         "Use Word's own bullets, headings and tables, so I can edit them. No text boxes for normal text."])),
       use.id === "letter" ? null : block("Pictures", manyPictures(use, f, pr, "section")),
-      block("Text", ["Font: Poppins only, in black #000000.", single ? null : "Title on the cover: 45 pt Bold.", "Page titles: 22 pt, first word Bold and the rest Regular, as in “**About** Recykal”.", "Headings: 18 pt Medium. Small headings: 12 pt Medium.", "Body text: 12 pt Regular (10 to 15 pt is fine). Short paragraphs of up to 4 lines.", "Links in Bright Blue #005DFF.", "No underlined, outlined or shadowed text."].filter(Boolean)),
-      block("Colours", [use.id === "letter" ? "Text stays black." : "Body text stays black. Use the main colour only where I said, and in charts."].concat(use.id === "letter" ? colourRules(pr).slice(1) : colourRules(pr, "document", tone(pr)).slice(1))),
+      block("Text", ["Font: Poppins only, in black #000000.", single ? null : "Title on the cover: 45 pt Bold.", "Page titles: 22 pt, first word Bold and the rest Regular, as in “**About** Recykal”.", "Headings: 18 pt Medium. Small headings: 12 pt Medium.", "Body text: 12 pt Regular (10 to 15 pt is fine). Short paragraphs of up to 4 lines.", pr && ratio(tone(pr), "#FFFFFF") >= 4.5 ? `Links in ${colourLabel(tone(pr))}.` : pr ? `Links in ${colourLabel(tone(pr))}, Semi Bold.` : "Links in Bright Blue #005DFF.", "No underlined, outlined or shadowed text."].filter(Boolean)),
+      block("Colours", [use.id === "letter" ? "Text stays black." : "Body text stays black. Use the main colour only where I said, and in charts. The green and purple corner shapes are Recykal's own frame, so they stay as they are."].concat(use.id === "letter" ? colourRules(pr).slice(1) : colourRules(pr, "document", tone(pr)).slice(1))),
       block("Wording", writing({}, "document", pr)),
       block("Numbers you may use", ["For numbers about Recykal, use only these, word for word."].concat(facts(pr, use))),
       decide(),
@@ -2627,7 +2691,7 @@ const BRAND_PROMPTS = (() => {
     if (picOf(use, f) === "steps") return [
       `Make one set of simple icons for ${format === "slide" ? "a slide" : F0.what} by Recykal, an Indian technology company that works on waste and recycling.`,
       block("What to show", [about ? `The steps of: ${stop(about)}` : "Three steps: a person buys a drink and pays a small deposit, returns the empty bottle, and gets the deposit back.", clean(f.details) ? `Details: ${clean(f.details)}` : null, STEP_AREA[format] && !STEP_AREA[format].row ? "One icon for each step, one below the other in a single column, with a short plain arrow pointing down between them." : "One icon for each step, side by side in one row, with a thin plain arrow between them.", depositSteps(use, f, pr)].filter(Boolean)),
-      block("How it should look", ["Simple outline icons, all in one style and one line thickness. Make them large: together they fill the picture from edge to edge.", `One colour only: ${colourLabel(pr ? pr.primary.find((c) => ratio(c, "#FFFFFF") >= 3) || "#000000" : "#005DFF")}, on plain white #FFFFFF.`, `Shape: ${F0.pic}. At least 2000 px wide.`, "No words. I will add them in Poppins."]),
+      block("How it should look", ["Simple outline icons, all in one style and one line thickness. Make them large: together they fill the picture from edge to edge.", `One colour only: ${colourLabel(tone(pr))}, on plain white #FFFFFF.`, `Shape: ${F0.pic}. At least 2000 px wide.`, "No words. I will add them in Poppins."]),
       block("Leave these out", ["Shadows, gradients, 3D effects, cartoon people and background shapes.", "Recycling symbols, bins and leaves, unless the steps are about them.", "Any logo."]),
     ];
     if (picOf(use, f) === "own") return [
@@ -2664,13 +2728,13 @@ const BRAND_PROMPTS = (() => {
   /** build({ format, use, get: "design" | "picture" | "words", fields: { topic, details, audience, cta, product, length } }) → the prompt as plain text. */
   function build(o) {
     const use = (USES[o.format] || []).find((u) => u.id === o.use) || USES[o.format][0]; const f = o.fields || {};
-    const pr = BRAND.products.find((p) => p.name === f.product) || null;
+    const pr = productFor(f);
     const parts = o.get === "picture" ? picture(o.format, use, f, pr) : o.get === "words" ? words(o.format, use, f, pr)
       : o.format === "slide" ? designSlides(use, f, pr) : o.format === "document" ? designDoc(use, f, pr) : o.format === "html" ? designHtml(use, f, pr) : designSocial(o.format, use, f, pr);
     return parts.filter(Boolean).join("\n\n").replace(/\*\*/g, "");
   }
   const count = Object.values(USES).reduce((n, l) => n + l.length, 0);
-  return { FORMATS: Object.keys(USES), USES, build, count, spec: F, tone: (name) => tone(BRAND.products.find((p) => p.name === name) || null), picOf, sceneOf: (o) => sceneOf(o.use, Object.assign({}, o.fields, { scene: "" }), BRAND.products.find((p) => p.name === o.product) || null) };
+  return { FORMATS: Object.keys(USES), USES, build, count, spec: F, productFor, colourLabel, tone: (pr) => tone(typeof pr === "string" ? BRAND.products.find((p) => p.name === pr) || null : pr || null), picOf, sceneOf: (o) => sceneOf(o.use, Object.assign({}, o.fields, { scene: "" }), productFor(Object.assign({}, o.fields, { product: o.product }))) };
 })();
 
   const PALETTE = BRAND.primary.map(([n, hex]) => [n, hex, "Primary"]);
@@ -3523,7 +3587,7 @@ const BRAND_PROMPTS = (() => {
   const PLAIN = {
     L1: "Use the official logo file", L2: "Logo only in black or white", L3: "Logo not stretched or tilted", L4: "Logo parts not moved or resized",
     L5: "Clear space around the logo", L6: "Right logo version for this page", L7: "Product logos used as supplied",
-    C1: "Only Recykal colours", C2: "Product colours only on that product", C3: "No colours fading into each other", C4: "Text is easy to read",
+    C1: "Only Recykal colours", C2: "The product's own colour leads", C3: "No colours fading into each other", C4: "Text is easy to read",
     T1: "Poppins font only", T2: "Headings in bold", T3: "No lines in all capitals, no text effects",
     Y1: "Right page size", Y2: "Slides follow the Recykal deck", Y3: "Footer on every page", Y4: "Corner shapes from the template",
     Y5: "Follows the social media template", Y6: "Text away from the edges", Y7: "Neat alignment", Y8: "Built on the Brand Document Template",
@@ -3536,7 +3600,7 @@ const BRAND_PROMPTS = (() => {
   const PROBLEM = {
     L1: "This isn't our official logo", L2: "The logo is on the wrong background or in the wrong colour", L3: "The logo is stretched or tilted", L4: "Parts of the logo were moved or resized",
     L5: "Something is too close to the logo", L6: "This is the wrong version of the logo", L7: "A product logo was changed",
-    C1: "Some colours aren't ours", C2: "A product's colour is used for something else", C3: "One colour fades into another", C4: "Some text is hard to read",
+    C1: "Some colours aren't ours", C2: "Not the right product colour", C3: "One colour fades into another", C4: "Some text is hard to read",
     T1: "Some text isn't in our font, Poppins", T2: "The text size or heading needs a change", T3: "Some text has an effect we don't use",
     Y1: "The size is wrong", Y2: "The slides don't follow our deck template", Y3: "The footer is missing or wrong", Y4: "The corner shapes are missing",
     Y5: "It doesn't match our template", Y6: "Some text is too close to the edge", Y7: "Things don't line up", Y8: "It isn't built on our template",
@@ -3547,7 +3611,7 @@ const BRAND_PROMPTS = (() => {
   };
   const problemName = (id) => PROBLEM[id] || plainName(id);
   const EYE_WORD = { L1: "the logo", L2: "the logo", L3: "the logo", L4: "the logo", L5: "the logo", L6: "the logo", L7: "product logos", I1: "pictures", I2: "pictures", I3: "icons", I4: "partner logos", I5: "pictures",
-    Y7: "alignment", W9: "spelling", C3: "colours", T1: "fonts", C1: "colours", C4: "readability", Y2: "slide layout", Y4: "slide layout", Y5: "the social media template", Y6: "margins", Y1: "page size", Y8: "the template", T2: "fonts", T3: "fonts", C2: "colours" };
+    Y7: "alignment", W9: "spelling", C3: "colours", T1: "fonts", C1: "colours", C2: "the product colour", C4: "readability", Y2: "slide layout", Y4: "slide layout", Y5: "the social media template", Y6: "margins", Y1: "page size", Y8: "the template", T2: "fonts", T3: "fonts", C2: "colours" };
   const FIX_LABEL = { critical: "Must fix", major: "Should fix", minor: "Small fix" };
   const plainName = (id) => PLAIN[id] || (BRAND.ruleById[id] || {}).t || id;
   /** The check result as a one-page HTML report: opens in any browser and prints to PDF. */
@@ -4105,7 +4169,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     .content h3 { font-size: 12pt; font-weight: 500; line-height: 1.5; margin: 6mm 0 2mm; }
     .content p, .content li { font-size: 12pt; line-height: 1.75; }
     .content p { margin: 0 0 4mm; } .content ul, .content ol { margin: 0 0 5mm; padding-left: 7mm; }
-    .content a { color: #005DFF; } .content a.button { display: inline-block; background: var(--tone); color: #FFFFFF; font-weight: 600; text-decoration: none; padding: 12px 24px; border-radius: 6px; margin: 2mm 0; }
+    .content a { color: var(--tone); font-weight: 600; } .content a.button { display: inline-block; background: var(--tone); color: #FFFFFF; font-weight: 600; text-decoration: none; padding: 12px 24px; border-radius: 6px; margin: 2mm 0; }
     .content table { width: 100%; border-collapse: collapse; margin: 0 0 6mm; font-size: 11pt; } .content th, .content td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid #D9D9D9; } .content th { font-weight: 600; background: #F5F5F7; border-bottom: 2px solid var(--tone); }
     .content img { display: block; width: 100%; height: auto; margin: 0 0 7mm; }
     @media print { .page { height: auto !important; min-height: 297mm !important; } }
@@ -4162,7 +4226,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
       out.replaceChildren(html ? h("iframe", { class: "pl-page", sandbox: "", srcdoc: text, title: "Your finished page" }) : h("img", { class: "pl-pic " + fm, src: url, alt: "Your finished design" }), ...(r.note ? [h("div", { class: "notice", text: r.note })] : []),
         h("div", { class: "actions" }, save, h("button", { class: "btn btn-ghost btn-sm", onclick: () => sendToQc(fm, r.blob, r.name) }, "Check it in Brand QC")));
     };
-    const later = () => { clearTimeout(tmr); tmr = setTimeout(show, 350); };
+    const later = () => { clearTimeout(tmr); tmr = setTimeout(show, 350); }; fin.redraw = later;
     const picker = (label, key) => { const inp = h("input", { type: "file", id: "pl-fin-" + key, hidden: true, accept: "image/png,image/jpeg,image/webp", onchange: async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; btn.textContent = f.name; if (html) { try { fin.photo = await photoData(f); } catch (x) { toast(x.message); return; } } cur().file = f; if (make && !icons) render(); else show(); } });
       const btn = h("button", { type: "button", class: "btn btn-ghost btn-sm pl-file", onclick: () => inp.click() }, cur().file ? cur().file.name : label); return h("div", null, btn, inp); };
     const text = (key, label, hint, big) => { const el = h(big ? "textarea" : "input", { class: "field-in", id: "pl-fin-" + key, placeholder: hint, maxlength: big ? "200000" : "160", style: big ? "min-height:110px" : null, spellcheck: html ? "false" : null }); el.value = cur()[key] || ""; el.addEventListener("input", () => { cur()[key] = el.value; later(); }); return h("div", { class: "field" }, h("label", { for: "pl-fin-" + key, text: label }), el); };
@@ -4192,7 +4256,10 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     const pic0 = BRAND_PROMPTS.picOf(use, p.f);
     const GETS = social ? [["picture", pic0 === "own" ? "The words" : "Words and photo"], ["design", "The full design"], ["words", "Words and caption"]] : [["design", fm === "slide" ? "The slides" : fm === "document" ? "The document" : "The page content"], ["picture", "Only a picture"], ["words", "Only the words"]];
     const text = h("textarea", { class: "field-in pl-text", id: "pl-text", readonly: true, spellcheck: "false", "aria-label": "Your prompt" });
-    const refresh = () => { text.value = BRAND_PROMPTS.build({ format: fm, use: use.id, get: p.get, fields: p.f }); const s2 = $("#pl-scene"); if (s2) s2.placeholder = BRAND_PROMPTS.sceneOf({ use, product: p.f.product, fields: p.f }); };
+    // The colour that leads: the product's own, so people see it before they copy the prompt.
+    const leadLine = () => { const pr = BRAND_PROMPTS.productFor(p.f), c = BRAND_PROMPTS.tone(pr); return [h("i", { class: "pl-dot", style: "background:" + c }), h("span", null, "Main colour: ", h("b", { text: BRAND_PROMPTS.colourLabel(c) }), pr ? `, the ${pr.name} colour` : ", for Recykal in general")]; };
+    const refresh = () => { const lead = $("#pl-lead"); if (lead) lead.replaceChildren(...leadLine()); const tone = BRAND_PROMPTS.tone(BRAND_PROMPTS.productFor(p.f)); if (S.pl.fin && S.pl.fin.colour !== tone) { S.pl.fin.colour = tone; if (S.pl.fin.redraw) S.pl.fin.redraw(); }
+      text.value = BRAND_PROMPTS.build({ format: fm, use: use.id, get: p.get, fields: p.f }); const s2 = $("#pl-scene"); if (s2) s2.placeholder = BRAND_PROMPTS.sceneOf({ use, product: p.f.product, fields: p.f }); };
     refresh();
     const copy = async () => {
       let ok = false; try { await navigator.clipboard.writeText(text.value); ok = true; } catch (e) { text.focus(); text.select(); try { ok = document.execCommand("copy"); } catch (x) {} }
@@ -4238,8 +4305,9 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
             p.get !== "words" && pic === "photo" && !(html && p.get === "design") ? field("scene", "What should the photo show?", BRAND_PROMPTS.sceneOf({ use, product: p.f.product, fields: p.f }), true) : null,
             p.get === "picture" && !social && pic !== "steps" ? null : field("details", use.fields && !use.keepTopic ? "Anything else?" : "Details", use.ask, true),
             p.get === "picture" && !social ? null : h("div", { class: "pl-two" }, field("audience", "Who is it for?", "For example: brand managers"), field("cta", "What should they do next?", "For example: write to us")),
-            h("div", { class: "pl-two" }, select("product", "Is it about one product?", [["", "No, Recykal in general"]].concat(BRAND.products.map((x) => [x.name, x.name])), "", true),
-              countOpts && p.get !== "picture" ? select("length", fm === "slide" ? "How many slides?" : "How many pages?", countOpts) : null))),
+            h("div", { class: "pl-two" }, select("product", "Which product is it about?", [["", "Find it in my words"], ["none", "Recykal in general"]].concat(BRAND.products.map((x) => [x.name, x.name])), "", true),
+              countOpts && p.get !== "picture" ? select("length", fm === "slide" ? "How many slides?" : "How many pages?", countOpts) : null),
+            h("div", { class: "pl-lead", id: "pl-lead", "aria-live": "polite" }, ...leadLine()))),
         h("div", { class: "pl-col" },
           h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", { text: "4. Your prompt" }), copyBtn("btn-primary")),
             h("div", { class: "seg", role: "group", "aria-label": "What do you want from the AI tool?", style: "flex-wrap:wrap;justify-self:start" }, GETS.map(([k, l]) => h("button", { type: "button", "aria-pressed": String(p.get === k), onclick: () => { p.get = k; render(); } }, l))),
@@ -4247,7 +4315,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
           h("div", { class: "card" }, h("h3", { style: "font-size:14.5px;font-weight:600", text: "How to use it" }),
             h("ol", { class: "pl-steps" }, steps.map((x, i) => h("li", null, h("span", { class: "n", "aria-hidden": "true", text: i + 1 }), h("div", null, h("b", { text: x.t }), h("p", { text: x.d }), x.acts.length ? h("div", { class: "actions" }, ...x.acts) : null)))),
             h("div", { class: "notice" }, tip.map((t) => h("div", { text: t })))),
-          (social && p.get !== "words") || (html && p.get === "design") ? finishCard(fm, p.get, pic === "steps", BRAND_PROMPTS.tone(p.f.product), !!use.many) : null)),
+          (social && p.get !== "words") || (html && p.get === "design") ? finishCard(fm, p.get, pic === "steps", BRAND_PROMPTS.tone(BRAND_PROMPTS.productFor(p.f)), !!use.many) : null)),
     ];
   }
 
