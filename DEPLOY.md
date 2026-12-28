@@ -1,4 +1,6 @@
-# Deploying Brand Astra on Render (free)
+# Deploying Brand Astra
+
+Steps 1 to 5 set it up on Render from nothing. The live site uses **Neon** as its database. To move it, see [Moving to Hostinger](#moving-to-hostinger).
 
 Brand Astra is Recykal's brand QC and task dashboard. This repository runs it as a small Node server:
 
@@ -72,6 +74,23 @@ DATABASE_URL="<the new database's connection string>" node restore.js brand-astr
 
 Then set **DATABASE_URL** in Render to the new database and deploy.
 
+## Moving to Hostinger
+
+Brand Astra runs as a **Web app** on any Hostinger web or cloud plan. The data stays in the same database, so nothing is copied.
+
+**1. Try it with sample data.** Websites → **Add website** → **I need a new site** → **Web app**. Import this GitHub repository with these settings: framework **Express**, branch **main**, Node **24.x**, package manager **npm**, no build command, entry file **server.js**. Set `NODE_ENV` to `production` and remove the other variables. Deploy, and the address shows the demo. Then choose **⋮ → Turn off pull request previews**.
+
+**2. Put the latest version on both hosts** before connecting the database to Hostinger. Versions before 28 December 2026 can overwrite each other's work when two of them use the same database.
+
+**3. Switch.**
+   1. In the app: **Team & access → Download full backup**.
+   2. In Google Cloud → **Credentials** → the Brand Astra client, **add** `https://<new address>/auth/callback`. Keep the old one.
+   3. In Hostinger → **Environment variables**, set `BASE_URL` (the new address), `DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `SESSION_SECRET`, and save. `/setup` lists anything that's missing.
+   4. Sign in on the new address and check: a Brand QC, an old submission and its file, and a test email.
+   5. In Render → **Environment**, add `MOVED_TO` with the new address, and deploy. Old bookmarks then lead to the new site, and Render no longer touches the data.
+
+**Going back:** remove `MOVED_TO` in Render and deploy. The data is still in the same database. Links to uploads work under whichever address is in use.
+
 ## Making changes
 
 - **Brand rules and the dashboard:** edit the files in `src/` (`rules.js` for the rules, `check.js` for how files are measured, `app.html` for the page, `Code.gs` for the server logic). Then run `python3 src/build.py`, which rebuilds `app/`.
@@ -79,7 +98,7 @@ Then set **DATABASE_URL** in Render to the new database and deploy.
 - **Deploy:** commit and push. Render deploys every push to the main branch automatically.
 - **Run it on your computer:** `npm install`, then `npm run dev`, and open http://localhost:3000. Without Google settings it offers a test sign-in for any @recykal.com address, and keeps data in `data/`.
 
-## Settings (Render → Environment)
+## Settings (environment variables)
 
 | Name | What it is |
 |---|---|
@@ -87,6 +106,8 @@ Then set **DATABASE_URL** in Render to the new database and deploy.
 | `MIGRATE_FROM_URL` | Only while moving databases: the old connection string. Remove it after the copy |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in client from step 3 (required) |
 | `SESSION_SECRET` | Created automatically by the blueprint. Changing it signs everyone out |
+| `BASE_URL` | The site's address. Required everywhere except Render, which fills it in |
+| `MOVED_TO` | Only on the old host after a move: sends every visitor to this address |
 | `SMTP_USER`, `SMTP_PASS` | Optional email, step 4 |
 | `STORAGE_LIMIT_MB` | Optional: the size of your database plan, for the storage meter. 1024 (1 GB) if not set |
 | `BASE_URL` | Only for a custom domain, e.g. `https://brand.recykal.com`. Also add its `/auth/callback` in Google |

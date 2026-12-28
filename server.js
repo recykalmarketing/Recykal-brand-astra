@@ -1,4 +1,4 @@
-// Brand Astra on Render: Recykal's brand QC and task dashboard.
+// Brand Astra's server (Render or Hostinger): Recykal's brand QC and task dashboard.
 //   Sign-in: Google, restricted to @recykal.com accounts (the page then asks Employee or Brand team).
 //   App logic: app/Code.gs, the same server code as the Google Apps Script version, run by lib/gas.js.
 //   Data: Postgres (DATABASE_URL), or data/ on this computer when testing locally.
@@ -14,18 +14,21 @@ const { createMailer } = require("./lib/mailer");
 const { makeBackup } = require("./lib/backup");
 
 const PROD = process.env.NODE_ENV === "production";
-const BASE_URL = (process.env.BASE_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, "");
+const PORT = /^\d+$/.test(process.env.PORT || "3000") ? Number(process.env.PORT || 3000) : process.env.PORT;   // some hosts give a socket's path instead of a number
+const ADDRESS = (process.env.BASE_URL || process.env.RENDER_EXTERNAL_URL || "").trim();
+const BASE_URL = new URL(!ADDRESS ? `http://localhost:${typeof PORT === "number" ? PORT : 3000}` : /^https?:\/\//i.test(ADDRESS) ? ADDRESS : "https://" + ADDRESS).origin;
 const CLIENT_ID = process.env.GOOGLE_CLIENT_ID, CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
 const DEV_LOGIN = !PROD && !CLIENT_ID && process.env.DEV_LOGIN === "1";   // local testing only: sign in as any @recykal.com address
 const DRIVE = process.env.GOOGLE_DRIVE !== "0";                            // read access to the user's own Google files, to check Slides/Docs links
 const SESSION_SECRET = process.env.SESSION_SECRET || (PROD ? null : "local-only-secret");
-// On Render, the app only opens once its database and Google sign-in are set; until then the address shows the demo
+// The app only opens once its database and Google sign-in are set; until then the address shows the demo
 // and /setup lists what's missing.
-const MISSING = PROD ? [!process.env.DATABASE_URL && "DATABASE_URL (the Neon connection string)", !(CLIENT_ID && CLIENT_SECRET) && "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET (the Google sign-in client)",
+const MISSING = PROD ? [!ADDRESS && "BASE_URL (this site's address, for example https://brand.recykal.com)", !process.env.DATABASE_URL && "DATABASE_URL (the Neon connection string)", !(CLIENT_ID && CLIENT_SECRET) && "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET (the Google sign-in client)",
   !SESSION_SECRET && "SESSION_SECRET (any long random text)"].filter(Boolean) : [];
 
 // The functions of Code.gs the page may call. Everything else in Code.gs is internal.
 const API = new Set(["getState", "write", "saveProfile", "setMarketing", "requestMarketingAccess", "saveAutoCheck", "uploadForQc", "fileForQc", "logDownload", "getDownloads", "systemStatus", "sendTestEmail"]);
+const LOOKUPS = new Set(["getState", "getDownloads"]);   // these only read; everything else in API may change the data
 // Uploads: any file up to 25 MB. Only PDFs and pictures are ever shown inline; every other file (HTML included) downloads
 // as an attachment inside a sandbox, so nothing in an upload can run on Brand Astra's own address.
 const UPLOAD_MAX = 25 * 1048576;
@@ -41,13 +44,27 @@ function setupPage(missing) {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Brand Astra · setup</title>
   <body style="font-family:Poppins,Arial,sans-serif;max-width:640px;margin:48px auto;padding:0 16px;color:#0B0F17;background:#fff">
   <h1 style="font-size:24px">Brand Astra isn't set up yet</h1>
-  <p>Add these under <b>Environment</b> on the Render service, then save (Render restarts the app):</p>
+  <p>Add these to the environment variables where the site is hosted, then save and deploy again:</p>
   <ul>${missing.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>
   <p>For Google sign-in, use this redirect address: <code>${esc(BASE_URL)}/auth/callback</code></p>
   <p>The steps are in DEPLOY.md in the repository. Until then, the main address shows the demo with sample data.</p></body></html>`;
 }
 
+// An address people have saved can live on: the site may also answer under other names (www, the host's own address). They all lead
+// to the one real address, so everyone uses the same copy of the server and stays signed in.
+const HOME = new URL(BASE_URL).host, bare = (h) => h.replace(/^www\./, "");
+const isOtherName = (h) => h !== HOME && (bare(h) === bare(HOME) || /\.(onrender|hostingersite)\.com$/.test(h));
+
 async function main() {
+  if (process.env.MOVED_TO) {
+    // After a move, the old host only needs this one setting: every visit goes on to the new address. It doesn't touch the data.
+    const to = new URL(process.env.MOVED_TO).origin, server = express();
+    server.disable("x-powered-by");
+    server.get("/healthz", (req, res) => res.send("ok"));
+    server.use((req, res) => res.redirect(to + req.originalUrl));
+    server.listen(PORT, () => console.log("Brand Astra has moved to " + to));
+    return;
+  }
   if (MISSING.length) {
     // Not set up yet: the address shows the demo (sample data kept only in each visitor's browser, no sign-in),
     // and /setup lists what's still missing. Once every setting is in, the real app replaces the demo.
@@ -60,10 +77,10 @@ async function main() {
     server.get("/setup", (req, res) => res.status(503).type("html").set("Cache-Control", "no-store").send(setupPage(MISSING)));
     server.get("/", (req, res) => res.type("html").set("Cache-Control", "no-cache").send(demo));
     server.use((req, res) => res.redirect("/"));
-    server.listen(Number(process.env.PORT || 3000), () => console.log("Brand Astra demo (waiting for setup: " + MISSING.join("; ") + ")"));
+    server.listen(PORT, () => console.log("Brand Astra demo (waiting for setup: " + MISSING.join("; ") + ")"));
     return;
   }
-  const store = await openStore();
+  const store = await openStore({ baseUrl: BASE_URL });
   const mailer = createMailer();
   const app = loadApp({ store, mailer, baseUrl: BASE_URL });
   const CONFIG = app.config();
@@ -74,12 +91,17 @@ async function main() {
   const server = express();
   server.disable("x-powered-by");
   server.set("trust proxy", 1);
+  // The host handles https and passes visits on; if it doesn't say so, the sign-in cookie would be refused.
+  if (PROD && BASE_URL.startsWith("https://")) server.use((req, res, next) => { if (!req.headers["x-forwarded-proto"]) req.headers["x-forwarded-proto"] = "https"; next(); });
   server.use(cookieSession({ name: "ba", keys: [SESSION_SECRET], maxAge: 30 * 86400000, sameSite: "lax", secure: PROD, httpOnly: true }));
   server.use((req, res, next) => {
     res.set({ "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "SAMEORIGIN" });
     next();
   });
   const signedIn = (req) => req.session && req.session.email && req.session.email.endsWith("@" + DOMAIN) ? req.session.email : null;
+
+  server.get("/healthz", (req, res) => res.send("ok"));
+  if (PROD) server.use((req, res, next) => req.method === "GET" && isOtherName(String(req.get("host") || "").toLowerCase()) ? res.redirect(BASE_URL + req.originalUrl) : next());
 
   // ---------- the page ----------
   server.get("/", (req, res) => {
@@ -89,7 +111,6 @@ async function main() {
       : `window.BA_SIGNIN = ${JSON.stringify({ url: "/auth/google", error: String(req.query.error || "").slice(0, 40), domain: DOMAIN })};`;
     res.set("Cache-Control", "no-store").type("html").send(page.replace("<head>", `<head>\n<script>${boot}</script>`));
   });
-  server.get("/healthz", (req, res) => res.send("ok"));
   // The Poppins font files (SIL Open Font License, fonts/Poppins-OFL.txt): the brand check compares letter shapes against them.
   server.use("/fonts", express.static(path.join(__dirname, "fonts"), { maxAge: "30d", fallthrough: false }));
   // The text reader (Apache-2.0, see reader/5.1.1/README.md): the brand check reads the words in pictures with it.
@@ -164,14 +185,15 @@ async function main() {
     const fn = req.params.fn, args = Array.isArray(req.body && req.body.args) ? req.body.args : [];
     if (!API.has(fn)) return res.status(404).json({ error: "Unknown function." });
     try {
-      await store.ready();
       let result;
       if (fn === "uploadForQc") result = await uploadForQc(email, ...args);
       else if (fn === "fileForQc") result = await fileForQc(req, email, ...args);
       else if (fn === "systemStatus") result = await systemStatus(email);
-      else if (fn === "sendTestEmail") { brandTeamOnly(email); await mailer.test(email, CONFIG.APP_NAME, BASE_URL); result = { sent: email }; }
-      else result = app.call(fn, args, email);
-      await store.flush();
+      else if (fn === "sendTestEmail") { await brandTeamOnly(email); await mailer.test(email, CONFIG.APP_NAME, BASE_URL); result = { sent: email }; }
+      // Looking things up. The page's refresh every minute sends the tag of what it already shows; it's answered from memory, compared with
+      // the database every ten minutes at most, so the database can rest (Neon's free plan counts the hours it's awake).
+      else if (LOOKUPS.has(fn)) result = await store.read(() => app.call(fn, args, email), fn === "getState" && args[0] ? 10 * 60000 : 0);
+      else result = await store.run(() => app.call(fn, args, email));
       if (fn === "getState") {
         // The page asks every minute. If nothing changed since its last copy (its tag matches), a short "same" goes back.
         const body = JSON.stringify(result), tag = crypto.createHash("sha1").update(body).digest("base64url");
@@ -180,15 +202,15 @@ async function main() {
       } else res.json({ result });
       daily();
     } catch (e) {
-      await store.flush().catch(() => {});
       res.status(400).json({ error: e && e.message ? e.message : String(e) });
     }
   });
 
-  const brandTeamOnly = (email) => { if (!app.call("isAdmin_", [email], email)) throw new Error("Only the brand team can do this."); };
+  const isBrandTeam = (email) => store.read(() => app.call("isAdmin_", [email], email));
+  const brandTeamOnly = async (email) => { if (!(await isBrandTeam(email))) throw new Error("Only the brand team can do this."); };
   /** For the brand team: how full the storage is, whether email works, and when the last full backup was taken. */
   async function systemStatus(email) {
-    brandTeamOnly(email);
+    await brandTeamOnly(email);
     return { storage: Object.assign(await store.usage(), { limitBytes: STORAGE_LIMIT }), email: { on: mailer.enabled, from: mailer.from, error: mailer.lastError }, lastBackup: store.state.props.lastBackup || "" };
   }
 
@@ -247,9 +269,11 @@ async function main() {
     if (!inline) res.set("Content-Security-Policy", "sandbox; default-src 'none'");
     res.send(Buffer.from(f.data));
   });
-  server.get("/admin/backup", (req, res) => {
+  const noData = (res) => res.status(503).type("text").send("Brand Astra couldn't reach its data just now. Try again in a minute.");
+  server.get("/admin/backup", async (req, res) => {
     const email = signedIn(req);
-    if (!email || !app.call("isAdmin_", [email], email)) return res.status(403).type("text").send("Only the brand team can download the backup.");
+    let ok; try { ok = email && await isBrandTeam(email); } catch (e) { return noData(res); }
+    if (!ok) return res.status(403).type("text").send("Only the brand team can download the backup.");
     res.set("Content-Disposition", `attachment; filename="brand-astra-backup-${new Date().toISOString().slice(0, 10)}.json"`).json({ exportedAt: new Date().toISOString(), sheets: store.state.sheets });
   });
 
@@ -257,16 +281,16 @@ async function main() {
   let backingUp = false;
   server.get("/admin/full-backup", async (req, res) => {
     const email = signedIn(req);
-    if (!email || !app.call("isAdmin_", [email], email)) return res.status(403).type("text").send("Only the brand team can download the backup.");
+    let ok; try { ok = email && await isBrandTeam(email); } catch (e) { return noData(res); }
+    if (!ok) return res.status(403).type("text").send("Only the brand team can download the backup.");
     if (backingUp) return res.status(429).type("text").send("A backup is already being downloaded. Try again when it's done.");
     backingUp = true;
     try {
-      await store.ready();
       res.set({ "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="brand-astra-full-backup-${app.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")}.zip"`, "Cache-Control": "no-store" });
       const r = await makeBackup(store, res);
       res.end();
       console.log(`Full backup by ${email}: ${r.files} files, ${Math.round(r.bytes / 1048576)} MB`);
-      store.state.props.lastBackup = new Date().toISOString(); store.markDirty("props"); await store.flush();
+      await store.run(() => { store.state.props.lastBackup = new Date().toISOString(); store.markDirty("props"); });
     } catch (e) {
       console.warn("Backup failed:", e.message);
       if (!res.headersSent) { res.removeHeader("Content-Disposition"); res.status(500).type("text").send("The backup didn't work: " + e.message); } else res.destroy();   // a broken download shows as failed, never as a finished file
@@ -275,20 +299,23 @@ async function main() {
 
   // ---------- the morning digest and deadline reminders ----------
   // Runs once a day after the digest hour: by a timer while the server is awake, or on the first request if it was asleep.
-  function daily() {
+  // It's a change like any other, so with two copies of the server only the first one sends it.
+  async function daily() {
     try {
       const now = new Date(), today = app.formatDate(now, "Asia/Kolkata", "yyyy-MM-dd"), hour = Number(app.formatDate(now, "Asia/Kolkata", "HH"));
-      if (hour < (CONFIG.DAILY_DIGEST_HOUR || 9) || store.state.props.lastDaily === today) return;
-      store.state.props.lastDaily = today; store.markDirty("props");
-      if (app.has("dailyDigest")) app.call("dailyDigest", [], "");
-      store.flush().catch((e) => console.warn("Saving after the digest failed:", e.message));
+      const done = () => store.state.props.lastDaily === today;
+      if (hour < (CONFIG.DAILY_DIGEST_HOUR || 9) || done()) return;
+      await store.run(() => {
+        if (done()) return;
+        store.state.props.lastDaily = today; store.markDirty("props");
+        if (app.has("dailyDigest")) app.call("dailyDigest", [], "");
+      });
     } catch (e) { console.warn("Daily digest failed:", e.message); }
   }
 
-  setInterval(() => store.ready().then(daily, () => {}), 10 * 60000).unref();
+  setInterval(daily, 10 * 60000).unref();
 
-  const port = Number(process.env.PORT || 3000);
-  server.listen(port, () => console.log(`Brand Astra on ${BASE_URL} (port ${port}) · data: ${process.env.DATABASE_URL ? "Postgres" : "data/local.json"} · email: ${mailer.enabled ? "on" : "off"}${DEV_LOGIN ? " · local test sign-in" : ""}`));
+  server.listen(PORT, () => console.log(`Brand Astra on ${BASE_URL} (port ${PORT}) · data: ${process.env.DATABASE_URL ? "Postgres" : "data/local.json"} · email: ${mailer.enabled ? "on" : "off"}${DEV_LOGIN ? " · local test sign-in" : ""}`));
 }
 
 // google.script.run for the page, over /api: same calls, same success and failure handlers as in Apps Script.
