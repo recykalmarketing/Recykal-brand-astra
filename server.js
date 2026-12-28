@@ -56,6 +56,7 @@ async function main() {
     server.disable("x-powered-by");
     server.get("/healthz", (req, res) => res.send("ok"));
     server.use("/fonts", express.static(path.join(__dirname, "fonts"), { maxAge: "30d", fallthrough: false }));   // Poppins, for the font check
+    server.use("/reader", express.static(path.join(__dirname, "reader"), { maxAge: "30d", fallthrough: false }));   // the text reader
     server.get("/setup", (req, res) => res.status(503).type("html").set("Cache-Control", "no-store").send(setupPage(MISSING)));
     server.get("/", (req, res) => res.type("html").set("Cache-Control", "no-cache").send(demo));
     server.use((req, res) => res.redirect("/"));
@@ -91,6 +92,8 @@ async function main() {
   server.get("/healthz", (req, res) => res.send("ok"));
   // The Poppins font files (SIL Open Font License, fonts/Poppins-OFL.txt): the brand check compares letter shapes against them.
   server.use("/fonts", express.static(path.join(__dirname, "fonts"), { maxAge: "30d", fallthrough: false }));
+  // The text reader (Apache-2.0, see reader/5.1.1/README.md): the brand check reads the words in pictures with it.
+  server.use("/reader", express.static(path.join(__dirname, "reader"), { maxAge: "30d", fallthrough: false }));
 
   // ---------- Google sign-in ----------
   server.get("/auth/google", (req, res) => {

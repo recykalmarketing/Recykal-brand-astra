@@ -1748,11 +1748,14 @@ const BRAND_CHECK = (() => {
   // with OCR, then draws each word in Poppins (the brand's own font files, served at /fonts/) and in look-alike fonts, and compares the letter
   // shapes with the picture. The font whose shapes match best wins the word; the picture's font is the one that wins most words.
   const within = (p, ms) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error("This took too long")), ms); })]).finally(() => clearTimeout(t)); };
-  const tesseract = () => loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js", "Tesseract");
+  // The reader's files are on our own server (reader/), so another website can't stop the check. That website is only the backup.
+  const READER = new URL("/reader/5.1.1", location.origin === "null" ? "http://localhost" : location.origin).href; let readerPaths = {};
+  const tesseract = () => window.Tesseract ? Promise.resolve(window.Tesseract) : loadScript(READER + "/tesseract.min.js", "Tesseract").then((T) => { readerPaths = { workerPath: READER + "/worker.min.js", corePath: READER, langPath: READER }; return T; })
+    .catch(() => loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js", "Tesseract"));
   let ocrWorker = null;
   async function readWords(canvas, minConf) {
     // A slow connection must not leave the check hanging: after the wait, the text counts as unread and the brand team is asked to look.
-    let worker; try { const T = await within(tesseract(), 25000); if (!ocrWorker) ocrWorker = T.createWorker("eng", 1, { logger: () => {} }); worker = await within(ocrWorker, 30000); } catch (e) { ocrWorker = null; throw e; }
+    let worker; try { const T = await within(tesseract(), 25000); if (!ocrWorker) ocrWorker = T.createWorker("eng", 1, { logger: () => {}, ...readerPaths }); worker = await within(ocrWorker, 30000); } catch (e) { ocrWorker = null; throw e; }
     // A busy photo can keep the reader going for minutes: stop it after 25 seconds and start a fresh one for the next page.
     let data; try { data = (await within(worker.recognize(canvas), 25000)).data; } catch (e) { ocrWorker = null; try { worker.terminate(); } catch (x) {} e.slow = true; throw e; }
     const words = (data.words || []).filter((x) => x.confidence >= (minConf || 55) && /[A-Za-z0-9]/.test(x.text)).map((x) => ({ str: x.text, conf: x.confidence, x0: x.bbox.x0, y0: x.bbox.y0, x1: x.bbox.x1, y1: x.bbox.y1 }));
