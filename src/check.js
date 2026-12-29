@@ -1093,8 +1093,18 @@ const BRAND_CHECK = (() => {
         if (miss.length) set("Y3", "fail", `The footer is missing on ${pagesLabel(miss, "page")}. Every page needs “Private & Confidential I © ${BRAND.year}, All rights reserved” on the left and www.recykal.com on the right.`, pagesLabel(miss, "page"), "Copy your content into the Brand Document Template. It has the footer on every page.");
         else set("Y3", "pass", "Every page has the footer."); }
       const docInner = (n >= 2 ? pages.slice(1) : pages).filter((pg) => pg.px); const noCorner = [];
-      docInner.forEach((pg) => { const a2 = region(pg.px, 0, 0, 0.14, 0.12), b2 = region(pg.px, 0.86, 0.88, 1, 1); if (!(a2 && a2.share(ACCENT_GREEN, 18) >= 0.006) || !(b2 && b2.share(ACCENT_PURPLE, 18) >= 0.006)) noCorner.push(pg.n); });
-      if (noCorner.length) set("Y4", "fail", `${cap(pagesLabel(noCorner, "page"))} should have the green shape in the top-left corner and the purple shape in the bottom-right corner.`, pagesLabel(noCorner, "page"), "Use a page from the Brand Document Template. It already has both shapes.");
+      // The template has two layouts. The cover: logo, a short green line and a long thin blue line. Every page after it: no logo, and a wide green
+      // shape that fills the top-left corner (14 mm across, 53 mm down). A one-page document may use either.
+      const asCover = [];
+      docInner.forEach((pg) => {
+        const has = (x0, y0, x1, y1, cols, min) => { const a2 = region(pg.px, x0, y0, x1, y1); return !!a2 && a2.share(cols, 18) >= min; };
+        const wide = has(0, 0.01, 0.02, 0.1, ACCENT_GREEN, 0.6), thin = has(0.1, 0, 0.16, 0.03, ACCENT_GREEN, 0.05) || has(0, 0.13, 0.095, 0.36, ["#005DFF"], 0.02);
+        const purple = has(0.86, 0.88, 1, 1, ACCENT_PURPLE, 0.006);
+        if (n >= 2 && !wide && thin) asCover.push(pg.n);
+        if (!purple || !(wide || thin)) noCorner.push(pg.n);
+      });
+      if (asCover.length) set("Y8", "fail", `${cap(pagesLabel(asCover, "page"))} ${asCover.length > 1 ? "use" : "uses"} the cover's layout. The logo and the thin green and blue lines belong on page 1 only.`, pagesLabel(asCover, "page"), "Use an inner page from the Brand Document Template: no logo, a wide green shape at the top left and the purple shape at the bottom right.");
+      if (noCorner.length) set("Y4", "fail", `${cap(pagesLabel(noCorner, "page"))} should have the wide green shape in the top-left corner and the purple shape in the bottom-right corner.`, pagesLabel(noCorner, "page"), "Use a page from the Brand Document Template. It already has both shapes.");
       else if (docInner.length) set("Y4", "pass", "The corner shapes are in place.");
       // Body text: the most common size should be 10–15 pt (PDF sizes are a share of the page height; A4 is 842 pt high).
       const sizes = {}; pages.forEach((pg) => pg.texts.forEach((t) => { if (t.footer || !hasWords(t.str)) return; const pt = Math.round(doc.kind === "docx" ? t.pt : t.size * (doc.h || 842)); sizes[pt] = (sizes[pt] || 0) + t.str.length; }));
@@ -1235,10 +1245,10 @@ const BRAND_CHECK = (() => {
     Y8: "Does it look like our document template: logo on the cover, page titles, footer and corner shapes?",
   };
 
-  /** Width ÷ height of a PDF's first page, to guess what kind of file it is. */
-  async function pdfRatio(file) {
+  /** Width ÷ height of a PDF's first page and how many pages it has, to guess what kind of file it is. */
+  async function pdfShape(file) {
     const L = await pdfjs(), doc = await L.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
-    try { const v = (await doc.getPage(1)).getViewport({ scale: 1 }); return v.width / v.height; } finally { doc.destroy(); }
+    try { const v = (await doc.getPage(1)).getViewport({ scale: 1 }); return { ratio: v.width / v.height, pages: doc.numPages }; } finally { doc.destroy(); }
   }
-  return { run, read, pdfRatio, templateLook, templateVerdict, flatColours, pixelsOf, contrast, HOW, fontLook, readWords, loadFonts };
+  return { run, read, pdfShape, templateLook, templateVerdict, flatColours, pixelsOf, contrast, HOW, fontLook, readWords, loadFonts };
 })();

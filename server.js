@@ -94,8 +94,11 @@ async function main() {
   // The host handles https and passes visits on; if it doesn't say so, the sign-in cookie would be refused.
   if (PROD && BASE_URL.startsWith("https://")) server.use((req, res, next) => { if (!req.headers["x-forwarded-proto"]) req.headers["x-forwarded-proto"] = "https"; next(); });
   server.use(cookieSession({ name: "ba", keys: [SESSION_SECRET], maxAge: 30 * 86400000, sameSite: "lax", secure: PROD, httpOnly: true }));
+  // recykal.com/brand-astra (built in Framer) shows this site inside its page. Only Recykal's site and Framer's editor and previews may do that.
+  // X-Frame-Options can't name other sites, so it must stay out: with it, that page goes blank.
+  const FRAMES = ["'self'", "https://*.framer.app", "https://*.framer.website", "https://framer.com", "https://*.framer.com", "https://*.framercanvas.com", "https://framercanvas.com", "https://recykal.com", "https://www.recykal.com"];
   server.use((req, res, next) => {
-    res.set({ "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "SAMEORIGIN" });
+    res.set({ "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "Content-Security-Policy": `frame-ancestors ${FRAMES.join(" ")};` });
     next();
   });
   const signedIn = (req) => req.session && req.session.email && req.session.email.endsWith("@" + DOMAIN) ? req.session.email : null;
@@ -266,7 +269,7 @@ async function main() {
     const inline = INLINE_TYPES.has(f.mime);
     res.set({ "Content-Type": inline ? f.mime : "application/octet-stream", "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${String(f.name).replace(/[^\w .()-]/g, "_")}${f.mime === PPTX && !/\.pptx$/i.test(f.name) ? ".pptx" : ""}"`,
       "Cache-Control": "private, max-age=3600" });
-    if (!inline) res.set("Content-Security-Policy", "sandbox; default-src 'none'");
+    if (!inline) res.set("Content-Security-Policy", "sandbox; default-src 'none'; frame-ancestors 'self'");
     res.send(Buffer.from(f.data));
   });
   const noData = (res) => res.status(503).type("text").send("Brand Astra couldn't reach its data just now. Try again in a minute.");

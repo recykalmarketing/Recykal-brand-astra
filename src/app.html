@@ -1655,16 +1655,19 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     return h("div", { class: "issues" }, issues.slice().sort((a, b) => order[a.sev] - order[b.sev]).map((i) => h("div", { class: "issue " + i.sev },
       h("span", { class: "ic", text: i.sev === "error" ? "✕" : i.sev === "warn" ? "!" : "i" }), h("span", null, i.quote ? [h("q", { text: i.quote }), " "] : null, i.msg))));
   }
-  /** The format a file most likely is: PowerPoint → presentation; an image or PDF by its page proportions. */
-  async function guessFormat(f) {
+  // A banner and a slide have the same shape (16:9) but different rules, so for one picture we ask instead of guessing.
+  const TWINS = ["landscape", "slide"], ASK_TWIN = "Is this a banner or a slide? They're the same size, but the rules are different.";
+  /** The format a file most likely is: PowerPoint → presentation; an image or PDF by its page proportions; "ask" for a single 16:9 page. chosen: what the person picked for it. */
+  async function guessFormat(f, chosen) {
     if (/\.pptx$/i.test(f.name) || /presentationml/.test(f.type)) return "slide";
     if (/\.html?$/i.test(f.name) || f.type === "text/html") return "html";
-    let r = null;
+    let r = null, many = false;
     try { if (/^image\//.test(f.type)) { const b = await createImageBitmap(f); r = b.width / b.height; b.close && b.close(); }
-      else if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") { r = await BRAND_CHECK.pdfRatio(f); if (Math.abs(r - 8.5 / 11) < 0.005) return "document"; } } catch (e) {}
+      else if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") { const s = await BRAND_CHECK.pdfShape(f); r = s.ratio; many = s.pages > 1; if (Math.abs(r - 8.5 / 11) < 0.005) return "document"; } } catch (e) {}
     if (r == null) return null;
     const best = Object.entries({ slide: 16 / 9, square: 1, portrait: 0.8, story: 0.5625, document: 210 / 297 }).sort((a, b) => Math.abs(a[1] - r) - Math.abs(b[1] - r))[0];
-    return Math.abs(best[1] - r) / best[1] < 0.03 ? (best[0] === "slide" && S.qc.format === "landscape" ? "landscape" : best[0]) : null;
+    if (Math.abs(best[1] - r) / best[1] >= 0.03) return null;
+    return best[0] !== "slide" ? best[0] : TWINS.includes(chosen) ? chosen : many ? "slide" : "ask";
   }
   function viewQC() {
     const q = S.qc;
@@ -1679,34 +1682,41 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     const fileCard = S.autoQc ? (() => {
       const mode = q.mode || "upload";
       const linkIn = h("input", { class: "field-in", id: "qc-link", type: "url", placeholder: "https://docs.google.com/presentation/d/…", value: q.link });
-      linkIn.addEventListener("input", () => { q.link = linkIn.value; });
+      linkIn.addEventListener("input", () => { q.link = linkIn.value; q.twinSaid = false; });
       const run = async () => {
         let link = (q.link || "").trim();
         if (mode === "upload") { if (!q.upload) { q.fileErr = "Choose a PowerPoint, PDF or image to check."; render(); return; } }
         else { const lp = linkProblem(link); if (lp) { q.fileErr = lp; render(); return; } }
+        if (mode === "upload" && q.guess) await q.guess;
+        if (q.askFormat) { q.fileErr = "First tell us what it is: a banner or a slide."; render(); return; }
         q.fileBusy = true; q.fileErr = ""; q.fileReport = null; q.fileStage = ""; render();
         try {
           if (mode === "upload") { q.fileStage = "Uploading your file"; render(); if (!q.upload.link) q.upload.link = await S.autoQc.upload(q.upload.file); link = q.upload.link; q.link = link; FILES[link] = q.upload.file; }
           q.fileReport = await S.autoQc.preview(link, q.format, q.copy, mode === "upload" ? q.upload.name : "", mode === "upload" ? q.upload.file : null, (t) => { q.fileStage = t; render(); }, q.audience || "External");
           q.fileReportCopy = q.copy;
+          if (mode === "link" && !q.formatChosen && !q.twinSaid && TWINS.includes(q.format) && q.fileReport.report.facts && q.fileReport.report.facts.kind === "image") { q.askFormat = true; q.fileReport = null; }
         } catch (e) { q.fileErr = e.message || String(e); }
         q.fileBusy = false; render();
       };
       const pickFile = (f) => {
         const p = uploadProblem(f); if (p) { q.fileErr = p; render(); return; }
         if (q.upload && q.upload.preview) URL.revokeObjectURL(q.upload.preview);
+        if (q.upload && TWINS.includes(q.format)) q.formatChosen = false;   // "banner" or "slide" was said about the last file, not this one
+        q.askFormat = false; q.twinSaid = false;
         q.upload = { file: f, name: f.name, size: f.size, type: f.type, preview: /^image\//.test(f.type) ? URL.createObjectURL(f) : null };
         q.fileErr = ""; q.fileReport = null; render();
         q.formatNote = "";
-        guessFormat(f).then((k) => { if (!k || !q.upload || q.upload.file !== f || k === q.format) return;
-          if (q.formatChosen) q.formatNote = `This file's shape looks like ${FORMATS[k].name} (${FORMATS[k].size}), but you chose ${FORMATS[q.format].name}. Change it above if that's wrong.`;
+        q.guess = guessFormat(f, q.formatChosen ? q.format : "").then((k) => { if (!k || !q.upload || q.upload.file !== f || k === q.format) return;
+          if (k === "ask") q.askFormat = true;
+          else if (q.formatChosen) q.formatNote = `This file's shape looks like ${FORMATS[k].name} (${FORMATS[k].size}), but you chose ${FORMATS[q.format].name}. Change it above if that's wrong.`;
           else { q.formatNote = `Set to ${FORMATS[k].name} from the file's shape. Change it above if that's wrong.`; q.format = k; q.checks = {}; }
           render(); });
       };
       const removeFile = () => {
         if (q.upload && q.upload.preview) URL.revokeObjectURL(q.upload.preview);
         if (q.upload && q.upload.link && q.link === q.upload.link) q.link = "";
-        q.upload = null; q.fileErr = ""; q.fileReport = null; render();
+        if (TWINS.includes(q.format)) q.formatChosen = false;
+        q.upload = null; q.fileErr = ""; q.fileReport = null; q.formatNote = ""; q.askFormat = false; render();
         const d = $(".ai-card .drop"); if (d) d.focus();
       };
       const input = h("input", { type: "file", id: "qc-file", hidden: true, accept: UPLOAD_ACCEPT, onchange: (e) => { if (e.target.files[0]) pickFile(e.target.files[0]); e.target.value = ""; } });
@@ -1720,8 +1730,10 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
               onclick: (e) => { e.stopPropagation(); removeFile(); }, onkeydown: (e) => e.stopPropagation(), html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>' })]
           : [h("span", { class: "up-ic" }, icon("upload")), h("b", { text: "Drop your file here, or click to choose" }), h("span", { class: "small", text: "Any file up to 25 MB · PowerPoint, PDF, Word, HTML and images get the full check" })]);
       const checkBtn = h("button", { class: "btn btn-primary", disabled: q.fileBusy || null, onclick: run }, q.fileBusy ? "Checking…" : "Check my file");
-      const fmtSel = h("select", { class: "field-in", id: "qc-format", "aria-label": "Format", style: "width:auto", onchange: (e) => { q.format = e.target.value; q.formatChosen = true; q.formatNote = ""; q.checks = {}; q.fileReport = null; render(); } },
-        Object.entries(FORMATS).map(([k, f]) => h("option", { value: k, selected: q.format === k || null, text: `${f.name} · ${f.size}` })));
+      const fmtSel = h("select", { class: "field-in", id: "qc-format", "aria-label": "Format", style: "width:auto", onchange: (e) => { q.format = e.target.value; q.formatChosen = true; q.askFormat = false; q.fileErr = ""; q.formatNote = ""; q.checks = {}; q.fileReport = null; render(); } },
+        q.askFormat ? h("option", { value: "", selected: true, disabled: true, text: "Banner or slide?" }) : null,
+        Object.entries(FORMATS).map(([k, f]) => h("option", { value: k, selected: (!q.askFormat && q.format === k) || null, text: `${f.name} · ${f.size}` })));
+      const twin = (k) => h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => { q.format = k; q.askFormat = false; q.twinSaid = true; q.fileErr = ""; q.checks = {}; render(); } }, k === "slide" ? "A slide" : "A banner");
       const audSeg = h("div", { class: "actions", style: "align-items:center" }, h("span", { class: "small", text: "What is it?" }), fmtSel);
       return h("div", { class: "card ai-card" }, h("div", { class: "card-head" }, h("div", { style: "display:flex;gap:10px;align-items:center" }, h("img", { src: AI_PROFILE.avatarUrl, alt: "", style: "width:30px;height:30px" }), h("h3", { text: "Check my file" })), h("span", { class: "sub", text: "Nothing is submitted" })),
         h("div", { class: "seg", role: "group", "aria-label": "How to add your file", style: "justify-self:start" },
@@ -1730,6 +1742,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
         h("p", { class: "muted", style: "font-size:13px", text: mode === "upload" ? "Upload your file and Brand Astra checks it against the Recykal brand: fonts, colours, layout, pictures and wording. You'll get a short list of anything to fix. Nothing is sent to anyone until you submit." : "Paste the Google Slides, Docs or Drive link (shared with “Anyone at Recykal with the link”). Brand Astra fetches the file and measures it on every page." }),
         mode === "upload" ? h("div", { style: "display:grid;gap:10px" }, drop, input, h("div", { class: "actions", style: "justify-content:space-between" }, audSeg, checkBtn)) : h("div", { style: "display:grid;gap:10px" }, h("div", { class: "composer" }, linkIn, checkBtn), audSeg),
         q.fileBusy ? h("div", { class: "ai-wait" }, h("span", { class: "spin" }), h("div", null, h("b", { text: q.fileStage || "Checking your file" }), h("div", { class: "small", text: "Every page is measured in your browser. Large decks take up to a minute." }))) : null,
+        q.askFormat && !q.fileBusy ? h("div", { class: "notice", id: "qc-ask", role: "group", "aria-label": "Banner or slide?", style: "background:var(--info-soft);color:var(--info);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap" }, h("span", { text: ASK_TWIN }), h("div", { class: "actions" }, TWINS.map(twin))) : null,
         q.formatNote && mode === "upload" ? h("div", { class: "notice", style: "background:var(--info-soft);color:var(--info)", text: q.formatNote }) : null,
         q.fileErr ? h("div", { class: "notice", text: q.fileErr }) : null,
         fr && (q.copy || "") !== (q.fileReportCopy || "") ? h("div", { class: "notice", style: "display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap" }, h("span", { text: "You changed the text in the copy check, so this score doesn't include it yet." }), h("button", { class: "btn btn-dark btn-sm", disabled: q.fileBusy || null, onclick: run }, "Check again")) : null,
@@ -1742,7 +1755,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
       h("div", { class: "qc-layout" },
         h("div", { style: "display:grid;gap:14px;min-width:0" }, fileCard,
           h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", { text: "1 · Choose the format" }), h("span", { class: "sub", text: "Templates match the official brand files" })),
-            qcFormatPicker(q.format, (k) => { q.format = k; q.formatChosen = true; q.formatNote = ""; q.checks = {}; render(); })),
+            qcFormatPicker(q.askFormat ? "" : q.format, (k) => { q.format = k; q.formatChosen = true; q.askFormat = false; q.fileErr = ""; q.formatNote = ""; q.checks = {}; render(); })),
           S.autoQc ? null : h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", { text: "2 · Layout checklist" }), h("span", { class: "sub tnum", text: `${done} of ${total} done` })),
             qcChecklist(q.format, q.checks, (i, v) => { q.checks[i] = v; render(); }, "qc")),
           h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", { text: S.autoQc ? "2 · Quick copy check" : "3 · Copy check" })), copyBox,
@@ -2098,7 +2111,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
   async function photoData(f) { const b = await openPicture(f), k = Math.min(1, 1200 / b.width), c = document.createElement("canvas"); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.85); }
   function sendToQc(fm, blob, name) {
     const f = new File([blob], name, { type: blob.type }); const q = S.qc; if (q.upload && q.upload.preview) URL.revokeObjectURL(q.upload.preview);
-    Object.assign(q, { format: fm, formatChosen: true, formatNote: "", checks: {}, mode: "upload", link: "", fileErr: "", fileReport: null, upload: { file: f, name, size: f.size, type: f.type, preview: /^image\//.test(f.type) ? URL.createObjectURL(f) : null } }); go("qc");
+    Object.assign(q, { format: fm, formatChosen: true, askFormat: false, guess: null, formatNote: "", checks: {}, mode: "upload", link: "", fileErr: "", fileReport: null, upload: { file: f, name, size: f.size, type: f.type, preview: /^image\//.test(f.type) ? URL.createObjectURL(f) : null } }); go("qc");
   }
   /** The words an AI tool wrote in our form (“Headline: …”), as one object for each page. Null if it isn't in that form. */
   function readKit(raw) {
@@ -2564,7 +2577,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     const fromQc = opts.fromQc;
     const openBriefs = S.briefs.filter((b) => !b.closed || (prev && prev.briefId === b.id));
     const st = { format: prev ? prev.format || "other" : fromQc ? S.qc.format : FORMAT_FOR_KIND[(briefById(opts.briefId) || {}).kind] || "square",
-      checks: prev && !revise ? { ...(prev.checks || {}) } : fromQc ? { ...S.qc.checks } : {}, copy: prev ? prev.copy || "" : fromQc ? S.qc.copy : "" };
+      checks: prev && !revise ? { ...(prev.checks || {}) } : fromQc ? { ...S.qc.checks } : {}, copy: prev ? prev.copy || "" : fromQc ? S.qc.copy : "", ask: !!(fromQc && S.qc.askFormat) };
     const prefillLink = prev ? prev.link || "" : fromQc ? S.qc.link || "" : "";
     const brief = h("select", { class: "field-in", id: "sb-brief", style: "width:100%" }, h("option", { value: "", text: "Not part of a request" }),
       openBriefs.map((b) => h("option", { value: b.id, selected: (opts.briefId || (prev && prev.briefId)) === b.id || null, text: `${b.title} · due ${fmtDeadline(b.deadline)}` })));
@@ -2579,14 +2592,16 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     const copy = h("textarea", { class: "field-in", id: "sb-copy", maxlength: "3000", placeholder: "Optional: paste the headline or caption so it can be copy-checked.", style: "min-height:70px" }); copy.value = st.copy;
     const qcWrap = h("div", { style: "display:grid;gap:10px" });
     const drawQc = () => { const iss = checkCopy(copy.value); const sc = preScore(st.format, st.checks, iss);
-      if (S.autoQc) return qcWrap.replaceChildren(h("div", { class: "ai-note" }, h("img", { src: AI_PROFILE.avatarUrl, alt: "" }),
+      if (S.autoQc) return qcWrap.replaceChildren(...[h("div", { class: "ai-note" }, h("img", { src: AI_PROFILE.avatarUrl, alt: "" }),
         h("div", null, h("b", { text: "No checklist to tick: Brand Astra checks your file" }), h("div", { class: "small", text: `After you submit, Brand Astra measures fonts, colours, layout, pictures and copy on every page and gives you a QC score with the fixes. ${AUTO_APPROVE_NOTE}` }))),
-        h("select", { class: "field-in", id: "sb-format", style: "width:100%", onchange: (e) => { st.format = e.target.value; } }, Object.entries(FORMATS).map(([k, f]) => h("option", { value: k, selected: st.format === k || null, text: `Format: ${f.name} · ${f.size}` }))),
-        iss.length ? issueList(iss) : null);
-      qcWrap.replaceChildren(h("div", { class: "card-head" }, h("span", { class: "lbl", text: `Brand QC checklist · ${FORMATS[st.format].name}` }), h("span", { class: "actions" }, h("span", { class: "small", text: "Pre-check" }), scoreBadge(sc))),
+        st.ask ? h("div", { class: "hint", text: ASK_TWIN }) : null,
+        h("select", { class: "field-in", id: "sb-format", "aria-label": "Format", style: "width:100%", onchange: (e) => { st.format = e.target.value; st.said = true; if (st.ask) { st.ask = false; err.textContent = ""; drawQc(); } } }, st.ask ? h("option", { value: "", selected: true, disabled: true, text: "Choose: banner or slide?" }) : null,
+          Object.entries(FORMATS).map(([k, f]) => h("option", { value: k, selected: (!st.ask && st.format === k) || null, text: `Format: ${f.name} · ${f.size}` }))),
+        iss.length ? issueList(iss) : null].filter(Boolean));
+      qcWrap.replaceChildren(...[h("div", { class: "card-head" }, h("span", { class: "lbl", text: `Brand QC checklist · ${FORMATS[st.format].name}` }), h("span", { class: "actions" }, h("span", { class: "small", text: "Pre-check" }), scoreBadge(sc))),
         h("select", { class: "field-in", id: "sb-format", style: "width:100%", onchange: (e) => { st.format = e.target.value; st.checks = {}; drawQc(); } }, Object.entries(FORMATS).map(([k, f]) => h("option", { value: k, selected: st.format === k || null, text: `${f.name} · ${f.size}` }))),
         qcChecklist(st.format, st.checks, (i, v) => { st.checks[i] = v; drawQc(); }, "sb"),
-        iss.length ? issueList(iss) : null); };
+        iss.length ? issueList(iss) : null].filter(Boolean)); };
     let ct; copy.addEventListener("input", () => { clearTimeout(ct); ct = setTimeout(drawQc, 300); });
     brief.addEventListener("change", () => { const b = briefById(brief.value); if (b && b.kind) { kind.value = b.kind; if (FORMAT_FOR_KIND[b.kind] && FORMAT_FOR_KIND[b.kind] !== st.format) { st.format = FORMAT_FOR_KIND[b.kind]; st.checks = {}; drawQc(); } } });
     drawQc();
@@ -2597,6 +2612,8 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
       const lp = linkProblem(link.value); if (lp) { err.textContent = lp; link.focus(); return; }
       if (desc.value.trim().length < 10) { err.textContent = "Add a short description of the work."; desc.focus(); return; }
       if (!channel.value) { err.textContent = "Choose where this will be used."; channel.focus(); return; }
+      if (st.guess) await st.guess;
+      if (st.ask) { err.textContent = "Tell us what it is: a banner or a slide."; $("#sb-format").focus(); return; }
       const list = FORMATS[st.format].checks; const missing = list.filter((_, i) => !st.checks[i]).length;
       if (missing && !S.autoQc) { err.textContent = `Tick all ${list.length} checklist items. ${missing} still open; fix them in your file first.`; return; }
       const issues = checkCopy(copy.value);
@@ -2627,6 +2644,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
           S.autoQc && S.autoQc.upload ? (() => { const st2 = h("span", { class: "small" });
             const fi = h("input", { type: "file", hidden: true, accept: UPLOAD_ACCEPT, id: "sb-file", onchange: async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
               const pbm = uploadProblem(f); if (pbm) { err.textContent = pbm; return; }
+              st.guess = guessFormat(f, st.said ? st.format : "").then((k) => { st.ask = k === "ask"; drawQc(); });
               st2.textContent = "Uploading " + f.name + "…"; try { link.value = await S.autoQc.upload(f); FILES[link.value] = f; st2.textContent = "Uploaded " + f.name; err.textContent = ""; } catch (x) { st2.textContent = ""; err.textContent = x.message || String(x); } } });
             return h("div", { class: "actions" }, h("span", { class: "hint", text: "No link? " }), h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => fi.click() }, icon("upload"), "Upload a file"), fi, st2); })() : null,
           h("div", { class: "hint", text: "Set sharing to “Anyone at Recykal with the link can view” so the brand team can open it." })),
