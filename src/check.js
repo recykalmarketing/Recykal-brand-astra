@@ -107,11 +107,11 @@ const BRAND_CHECK = (() => {
   /** Coloured headlines. Letters cover so little of a page that their colour is lost among the pixels, and the text reader skips bright words,
       so this looks for one flat colour that forms a line of shapes on plain white or black. A photo has other colours in between. → [hex] */
   function headlineInk(canvas) {
-    const W = canvas.width, H = canvas.height, d = canvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, W, H).data, bins = new Map(), out = [], min = W * H * 0.001;
+    const W = canvas.width, H = canvas.height, d = canvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, W, H).data, bins = new Map(), out = [], gold = [], min = W * H * 0.001;
     for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2]; if (Math.max(r, g, b) - Math.min(r, g, b) < 50) continue;
       const k = (r >> 3) << 10 | (g >> 3) << 5 | b >> 3; let e = bins.get(k); if (!e) bins.set(k, e = [0, 0, 0, 0]); e[0]++; e[1] += r; e[2] += g; e[3] += b; }
     for (const e of [...bins.values()].filter((x) => x[0] >= min).sort((x, y) => y[0] - x[0]).slice(0, 12)) {
-      const c = [e[1] / e[0], e[2] / e[0], e[3] / e[0]], hex = toHex(...c); if (out.some((x) => BRAND.dist(x, hex) <= 12) || BRAND.classifyColour(hex, "").kind !== "off") continue;
+      const c = [e[1] / e[0], e[2] / e[0], e[3] / e[0]], hex = toHex(...c); const off = BRAND.classifyColour(hex, "").kind === "off", brown = BRAND.isGoldBrown(hex); if (out.concat(gold).some((x) => BRAND.dist(x, hex) <= 12) || !off && !brown) continue;
       const hit = (i) => Math.abs(d[i] - c[0]) <= 16 && Math.abs(d[i + 1] - c[1]) <= 16 && Math.abs(d[i + 2] - c[2]) <= 16;
       const rows = []; for (let y = 0; y < H; y++) { let n = 0; for (let x = 0; x < W; x++) if (hit((y * W + x) * 4)) n++; rows.push(n >= W * 0.01); }
       let near = 0, same = 0; for (let i = 0; i < d.length; i += 4) if (hit(i)) { near++; if (Math.abs(d[i] - c[0]) <= 5 && Math.abs(d[i + 1] - c[1]) <= 5 && Math.abs(d[i + 2] - c[2]) <= 5) same++; }
@@ -119,14 +119,14 @@ const BRAND_CHECK = (() => {
       const gap = Math.max(1, Math.round(H * 0.004));
       for (let y = 0; y < H; y++) { if (!rows[y]) continue; let y1 = y, miss = 0; for (let q = y + 1; q < H && miss <= gap; q++) { if (rows[q]) { y1 = q; miss = 0; } else miss++; }
         const hh = y1 - y + 1; if (hh >= H * 0.02 && hh <= H * 0.3) {
-          const cols = new Uint8Array(W); let x0 = W, x1 = 0, plain = 0, all = 0; for (let q = y; q <= y1; q++) for (let x = 0; x < W; x++) if (hit((q * W + x) * 4)) { cols[x] = 1; if (x < x0) x0 = x; if (x > x1) x1 = x; }
+          const cols = new Uint8Array(W); let x0 = W, x1 = 0, plain = 0, all = 0, white = 0; for (let q = y; q <= y1; q++) for (let x = 0; x < W; x++) if (hit((q * W + x) * 4)) { cols[x] = 1; if (x < x0) x0 = x; if (x > x1) x1 = x; }
           for (let q = y; q <= y1; q += 2) for (let x = x0; x <= x1; x += 2) { const i = (q * W + x) * 4, p = [d[i], d[i + 1], d[i + 2]]; all++;
-            if (Math.max(...p) - Math.min(...p) < 24) { if (p[0] < 60 || p[0] > 225) plain++; continue; }
+            if (Math.max(...p) - Math.min(...p) < 24) { if (p[0] < 60 || p[0] > 225) plain++; if (p[0] > 225) white++; continue; }
             if ([255, 0].some((bg) => { const t = c.reduce((v, n, j) => v + (p[j] - bg) * (n - bg), 0) / c.reduce((v, n) => v + (n - bg) * (n - bg), 0); return p.every((v, j) => Math.abs(bg + (c[j] - bg) * t - v) <= 26); })) plain++; }
-          const inked = cols.reduce((v, n) => v + n, 0); if (inked >= W * 0.15 && inked < (x1 - x0 + 1) * 0.98 && plain / all >= 0.93) { out.push(hex); break; }
+          const inked = cols.reduce((v, n) => v + n, 0); if (inked >= W * 0.15 && inked < (x1 - x0 + 1) * 0.98 && plain / all >= 0.93) { if (off) out.push(hex); if (brown && white / all >= 0.3) gold.push(hex); break; }
         } y = y1; }
     }
-    return out;
+    out.gold = gold; return out;
   }
   /** Pixels of a region (fractions of the page): the background colour, and how much differs from it. */
   function region(px, x0, y0, x1, y1) {
@@ -894,7 +894,7 @@ const BRAND_CHECK = (() => {
     const newLine = (t, nx) => t.eol || (nx.y != null && t.y != null && Math.abs(nx.y - t.y) > Math.max(t.h || 0, nx.h || 0) * 0.6);
     // Two columns side by side: a tab, so "Exempt   Exempt" in a table doesn't read as a word written twice.
     const farApart = (t, nx) => nx.x != null && t.x != null && t.w && doc.w && doc.h && (nx.x - t.x - t.w) * doc.w > Math.max(t.h || 0, nx.h || 0) * doc.h * 1.2;
-    const pageText = (pg) => plainLetters(!pg.texts.length && pg.ocrText ? pg.ocrText.replace(/\bRecykal\. (?=Market\b)/g, "Recykal.") : pg.texts.map((t, i) => { const nx = pg.texts[i + 1]; return t.str + (!nx ? "" : t.para ? (nx.para === t.para ? "" : "\n") : newLine(t, nx) ? "\n" : farApart(t, nx) ? "\t" : " "); }).join(""));
+    const pageText = (pg) => plainLetters(!pg.texts.length && pg.ocrText ? pg.ocrText.replace(/\bRecykal\. (?=Market\b)/g, "Recykal.").replace(/\bwww\.recykal\.c\w?(?![\w.])/gi, "www.recykal.com") : pg.texts.map((t, i) => { const nx = pg.texts[i + 1]; return t.str + (!nx ? "" : t.para ? (nx.para === t.para ? "" : "\n") : newLine(t, nx) ? "\n" : farApart(t, nx) ? "\t" : " "); }).join(""));
     const allText = pages.map(pageText).join("\n\n");
     // The one product this file is about, if there is one: its colour leads, and its colours are fine on every page.
     const about = doc.kind === "other" ? null : BRAND.productOfFile([opts.title || "", file.name || ""].join(" "), pages.length === 1 ? [pageText(pages[0]) + " " + (opts.copy || "")] : pages.map(pageText).filter((t) => !READY_SLIDE.test(t.replace(/\s+/g, " "))).slice(0, 2));
@@ -937,6 +937,9 @@ const BRAND_CHECK = (() => {
     });
     const cf = BRAND.colourFindings(list, ctxFor);
     m.C1 = cf.measured.C1; m.C2 = cf.measured.C2;
+    // A greeting has its own design: the picture of the day may bring its own colours. People look at them; the check doesn't fail them.
+    const greets = doc.kind === "image" ? BRAND.greetedDay(allText + " " + extra) : null;
+    if (greets && m.C1.status === "fail") m.C1 = { status: "unsure", evidence: `This is a greeting for ${/,| and |days|festivals/.test(greets.name) ? "a special day" : greets.name}, so its picture can have the colours of the day. Check by eye that they fit.`, where: "", fix: "" };
     // C2 · on one product's material that product's colour leads. The finished slides of our own deck template don't count: they stay as they are.
     if (about) {
       const own = BRAND.mainColours(about), lead = BRAND.leadColour(about), palette = BRAND.productColours(about);
@@ -972,6 +975,7 @@ const BRAND_CHECK = (() => {
 
     // C4 · contrast: text colour against what's behind it
     const lowC = [];
+    const goldText = []; pages.forEach((pg) => { if ((pg.headInk || []).gold && pg.headInk.gold.length) goldText.push([label(pg), pg.headInk.gold[0]]); });
     pages.forEach((pg) => {
       pg.texts.forEach((t) => {
         if (t.footer || t.str.replace(/\W/g, "").length < 3 || lowC.length > 40) return;
@@ -983,6 +987,7 @@ const BRAND_CHECK = (() => {
           fg = t.colour;
         }
         if (!fg || !bg) return;
+        if (BRAND.isGoldBrown(fg) && BRAND.isLight(bg)) { goldText.push([label(pg), fg]); return; }
         if (t.table && t.behind && BRAND.dist(bg, "#1DC797") <= 6 && BRAND.dist(fg, "#FFFFFF") <= 6) return;   // the green table heading of our own deck template
         const got = contrast(fg, bg);
         if (got < 3 * (doc.kind === "pdf" ? 0.92 : 1)) lowC.push({ w: label(pg), got, need: 3, str: snip(t.str, 40), fg, bg });
@@ -992,6 +997,7 @@ const BRAND_CHECK = (() => {
     if (lowC.length) { lowC.sort((a, b) => a.got / a.need - b.got / b.need);
       set("C4", "fail", `These words are hard to read: ${lowC.slice(0, 4).map((x) => `“${x.str}” (${BRAND.plainColour(x.fg)} text on ${BRAND.plainColour(x.bg)})`).join(", ")}. The text and the background are too close in colour.`, [...new Set(lowC.map((x) => x.w))].slice(0, 6).join(", "), "Use black text on light colours and white text on dark colours.");
       facts.contrast = lowC.slice(0, 6).map((x) => ({ where: x.w, ratio: Number(x.got.toFixed(1)), need: x.need, text: x.str })); }
+    else if (goldText.length) set("C4", "fail", `Some words are in ${BRAND.joinWords([...new Set(goldText.map((x) => BRAND.colourWords(x[1])))].slice(0, 3))} on a light background. Gold, yellow and brown words look dull and are hard to read there.`, [...new Set(goldText.map((x) => x[0]))].slice(0, 6).join(", "), "Use black, or the main colour of the design, for these words. Gold is fine for a thin line or a small shape.");
     else if (contrastKnown && pages.some((p) => p.texts.length)) set("C4", "pass", "All the text is easy to read on its background.");
 
     // T1 from letter shapes, for text in pictures

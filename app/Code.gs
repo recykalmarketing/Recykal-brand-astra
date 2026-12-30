@@ -19,6 +19,25 @@ const BRAND = (() => {
     ["Info Blue", "#4A90B8", "System information only"],
   ];
   const SECONDARY_SHARE = 10;
+  // Greetings only: the colours people know a day by. "lead" is for the coloured words and shapes: it reads well on white, and is never gold, yellow or brown. "accent" is only for the thin line and small details.
+  // The last three: the plain background of the festive design (black, or light enough for our black logo), and the colour of the words when it is black.
+  // [name, how it is written, lead, its name, accent, its name, background, its name, words on black]
+  const days = [
+    ["Harvest festivals", /pongal|sankranti|\bonam\b|ugadi|baisakhi|vaisakhi|\bbihu\b|\blohri\b|gudi padwa/i, "#2F7D1F", "Leaf Green", "#F28C00", "Turmeric Orange", "#FFF4D9", "very light cream"],
+    ["New Year", /new year/i, "#0000AF", "Duke Blue", "#F2A900", "Festive Gold", "#F4F6FA", "very light cool grey"],
+    ["Diwali", /diwali|deepavali/i, "#E04E00", "Marigold Orange", "#F2A900", "Lamp Gold", "#000000", "pure black", "#FFB020"],
+    ["Holi", /\bholi\b/i, "#C2186B", "Holi Pink", "#7E22CE", "Holi Purple", "#FFFFFF", "pure white"],
+    ["Navratri, Dussehra and Ganesh Chaturthi", /navratri|navaratri|dussehra|dasara|durga puja|ganesh|vinayaka/i, "#B91C1C", "Festive Red", "#F2A900", "Lamp Gold", "#FFF1E6", "very light peach"],
+    ["Christmas", /christmas|x-?mas/i, "#B91C1C", "Festive Red", "#1B7A3D", "Pine Green", "#F6F3EC", "warm white"],
+    ["Eid", /\beid\b|ramzan|ramadan/i, "#0B7A4B", "Emerald Green", "#C99700", "Crescent Gold", "#000000", "pure black", "#4FD6A0"],
+    ["Women's Day", /wom[ae]n.?s.? day/i, "#7E22CE", "Women's Day Purple", "#2E8B57", "Women's Day Green", "#F1EAFB", "very light lilac"],
+    ["Labour Day", /labou?r day|workers?.? day|\bmay day\b/i, "#B91C1C", "Festive Red", "#F2A900", "Lamp Gold", "#F3F4F6", "very light grey"],
+    ["Independence Day and Republic Day", /independence day|republic day/i, "#E65100", "Saffron", "#138808", "India Green", "#FFFFFF", "pure white"],
+    ["Environment days", /environment day|earth day|recycling day|world .{0,20}waste|swachh|gandhi|climate|ozone|\bwater day\b/i, "#049769", "Dark Green", "#1DC797", "Bright Green", "#E9F6EE", "very light green"],
+  ].map(([name, re, lead, leadName, accent, accentName, ground, groundName, glow]) => ({ name, re, lead, leadName, accent, accentName, ground, groundName, glow }));
+  const dayIn = (text) => days.find((d) => d.re.test(String(text || ""))) || null;
+  /** The day a finished piece greets people for. "New year" alone can mean a business year, so it needs a greeting beside it. */
+  const greetedDay = (text) => { const t = String(text || "").replace(/\s+/g, " "), d = dayIn(t); return d && (d.name !== "New Year" || /(happy|wish\w*|prosperous|joyful|bright|welcome)[^.!?]{0,40}new year|new year.{0,3} (wishes|greetings)|new year 20\d\d/i.test(t)) ? d : null; };
   // Product palettes (p.11–21). A product's colours are allowed only on material about that product.
   const products = [
     // Recykal.Market: white-first, black-led, green for action only, in a 70 / 20 / 10 ratio (RM §3).
@@ -54,10 +73,10 @@ const BRAND = (() => {
     { id: "L6", g: "logo", sev: "minor", t: "Right logo version for the format", d: "Full logo with the “Sustainable Circularity” tagline on covers, closing slides, posts and banners; the mark alone, top-right, on inner slides; the logo in the header of brand documents, as in the Brand Document Template.", ref: "p.3, Deck 1–17" },
     { id: "L7", g: "logo", sev: "major", t: "Product logos as supplied", d: "Product lockups and app icons (Marketplace Seller/Buyer, EPR Platform, dDRS, Retearn, Restyle, Rethink+) used exactly as supplied, with the product name in its product colour. Mark n/a if none appear.", ref: "p.11–21" },
 
-    { id: "C1", g: "colour", sev: "critical", m: true, t: "Recykal palette only", d: "Every colour comes from the primary palette, the secondary palette (accents only, at most 10% of the design), white, neutral greys, or the palette of the product being shown.", ref: "p.10, RM §3" },
+    { id: "C1", g: "colour", sev: "critical", m: true, t: "Recykal palette only", d: "Every colour comes from the primary palette, the secondary palette (accents only, at most 10% of the design), white, neutral greys, or the palette of the product being shown. A greeting for a special day may use that day's colours.", ref: "p.10, RM §3" },
     { id: "C2", g: "colour", sev: "major", m: true, t: "The product's own colour leads", d: "On material about one product, that product's primary colour is the main colour, e.g. Dark Green #049769 for dDRS. A product palette is used only on that product's material, e.g. the EPR Platform red #FB4A59 doesn't belong on a Marketplace slide.", ref: "p.12–21; Rezolv and Smart Center from the earlier brand kit" },
     { id: "C3", g: "colour", sev: "major", m: true, t: "No unapproved gradients", d: "Solid colours only. The one approved gradient is Rethink+ purple #6E5CFA to coral #DF6347, on Rethink+ material.", ref: "p.8, p.21" },
-    { id: "C4", g: "colour", sev: "minor", m: true, t: "Readable contrast", d: "Text is easy to read against its background (aim for 4.5:1 for body text).", ref: "p.10" },
+    { id: "C4", g: "colour", sev: "minor", m: true, t: "Readable contrast", d: "Text is easy to read against its background (aim for 4.5:1 for body text). No gold, yellow or brown words on a light background.", ref: "p.10" },
 
     { id: "T1", g: "type", sev: "critical", m: true, t: "Poppins only", d: "All text in Poppins (Light, Regular, Medium, SemiBold, Bold or ExtraBold). No Arial, Calibri, Times, Montserrat or any other font.", ref: "p.22" },
     { id: "T2", g: "type", sev: "minor", m: true, t: "Clear type hierarchy", d: "Headlines in Bold or SemiBold, body in Regular or Medium; slide titles pair a light word with a bold word, as in “Our Solutions”.", ref: "p.22, Deck 3–16" },
@@ -272,6 +291,9 @@ const BRAND = (() => {
   const nearest = (hex, list) => { let best = null, bd = 1e9; list.forEach((p) => { const d = dist(hex, p); if (d < bd) { bd = d; best = p; } }); return { hex: best, dist: bd }; };
   // Neutral = a true grey, white or black: Lab chroma at most 10. (A very dark green such as #0F241C is NOT neutral.)
   const isNeutral = (hex) => { const l = lab(hex); return Math.hypot(l[1], l[2]) <= 10; };
+  /** Gold, mustard, yellow or brown: never for words on a light background. */
+  const isGoldBrown = (hex) => { const [L, a, b] = lab(hex), h = Math.atan2(b, a) * 180 / Math.PI; return Math.hypot(a, b) > 18 && (h >= 60 && h <= 105 || h >= 35 && h < 60 && L < 46 && Math.hypot(a, b) < 62); };
+  const isLight = (hex) => lab(hex)[0] >= 80;
   const productColours = (p) => p.primary.concat(p.secondary, p.pastel || []);
   const primaryHex = primary.map((p) => p[1]);
   // ---------- the colour that leads on anything about one product: the first primary colour of that product ----------
@@ -290,14 +312,20 @@ const BRAND = (() => {
   }
   const secondaryHex = secondary.map((p) => p[1]);
   /** Classify one colour used in a place whose text is `context`. → {kind: ok|near|product|off, nearest, product} */
+  /** A light tint of one of our colours, also where a soft shadow falls on it: the plain background of a picture. */
+  function softTint(hex, list) {
+    if (lab(hex)[0] < 72) return false;
+    return list.some((c) => { const p = hexRgb(c); for (let t = 0.08; t <= 0.34; t += 0.04) for (let s = 1; s >= 0.79; s -= 0.05) { const h = "#" + p.map((v) => Math.max(0, Math.min(255, Math.round((v * t + 255 * (1 - t)) * s))).toString(16).padStart(2, "0")).join(""); if (dist(hex, h) <= 6) return true; } return false; });
+  }
   function classifyColour(hex, context) {
     hex = String(hex).toUpperCase();
     if (isNeutral(hex)) return { kind: "ok" };
-    const here = products.filter((p) => p.re.test(context || ""));
-    const allowed = primaryHex.concat(secondaryHex, templateAccents, [].concat.apply([], here.map(productColours)));
+    const here = products.filter((p) => p.re.test(context || "")), day = greetedDay(context);
+    const allowed = primaryHex.concat(secondaryHex, templateAccents, day ? [day.lead, day.accent, day.ground].concat(day.glow || []) : [], [].concat.apply([], here.map(productColours)));
     const n = nearest(hex, allowed);
     if (n.dist <= 8) return { kind: "ok" };                                  // within ΔE 8: the same colour after export and colour profiles
     for (const p of products) { if (here.indexOf(p) >= 0) continue; const q = nearest(hex, productColours(p)); if (q.dist <= 6) return { kind: "product", product: p.name, nearest: nearest(hex, primaryHex).hex }; }
+    if (softTint(hex, primaryHex.concat(day ? [day.lead, day.accent] : [], [].concat.apply([], here.map(productColours))))) return { kind: "ok" };
     if (n.dist <= 15) return { kind: "near", nearest: n.hex };
     const np = nearest(hex, primaryHex);
     return { kind: "off", nearest: np.dist <= 30 ? np.hex : null };         // no honest "closest" for a colour far from all of them
@@ -385,7 +413,7 @@ const BRAND = (() => {
     return { score: score, decision: decision, held: held, qc: qc, deductions: deductions, needsHuman: needsHuman };
   }
 
-  return { leadColour, mainColours, productIn, productOfFile, colourFindings, copyMeasured, PIXEL_MIN_PCT, smallOffPalette, plainColour, colourWords, joinWords, primary, secondary, SECONDARY_SHARE, products, templateAccents, gradients, contact, year, groups, rules, ruleById, POINTS, CAP, facts, copyRules, ACRONYMS,
+  return { isGoldBrown, isLight, days, dayIn, greetedDay, leadColour, mainColours, productIn, productOfFile, colourFindings, copyMeasured, PIXEL_MIN_PCT, smallOffPalette, plainColour, colourWords, joinWords, primary, secondary, SECONDARY_SHARE, products, templateAccents, gradients, contact, year, groups, rules, ruleById, POINTS, CAP, facts, copyRules, ACRONYMS,
     checkCopy, classifyColour, evaluate, hexRgb, dist, nearest, isNeutral, productColours };
 })();
 
