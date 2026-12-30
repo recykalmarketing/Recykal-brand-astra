@@ -2,7 +2,7 @@
 
 Recykal's brand QC and task dashboard. Employees check their decks, posts and documents against the Recykal brand guidelines and submit them for review. The brand team reviews the work, posts requests and follows compliance in the reports.
 
-- **The brand check runs in the browser, on the file itself, with no AI.** It reads PowerPoint, PDF and image files and measures 23 of the 36 brand rules exactly: fonts, palette colours, gradients, contrast, size, footers, master-deck structure, margins, pictures and every copy rule. The brand team checks the other 13 by eye before anything is approved.
+- **The brand check runs in the browser, on the file itself, with no AI.** It reads PowerPoint, PDF and image files and measures 24 of the 38 brand rules exactly: fonts, palette colours, gradients, contrast, size, footers, master-deck structure, margins, pictures and every copy rule. The brand team checks the other 13 by eye before anything is approved.
 - **Sign-in** is Google, restricted to @recykal.com accounts, as an **Employee** or **Brand team** member.
 - **Hosting:** a small Node server on Render or Hostinger, with a Neon Postgres database. See [DEPLOY.md](DEPLOY.md).
 

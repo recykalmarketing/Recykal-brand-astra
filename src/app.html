@@ -691,6 +691,7 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
       "Colours from the Recykal palette",
       "Spelling, product names and figures checked against the brand kit"] },
   };
+  const DIGITAL_KIND = "Social media post";   // banners have no type of their own
   const FORMAT_FOR_KIND = { "Presentation (PPT)": "slide", "Social media post": "square", "Poster / flyer": "portrait", "Video": "story", "Document / report": "document", "Email / newsletter": "html" };
   const QC = [
     ["logo", "Logo", "Right file, unaltered, clear space, placement"],
@@ -812,8 +813,10 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
     if (!b || !b.deadline) return null;
     return new Date(sub.firstSubmittedAt || sub.submittedAt) > deadlineEnd(b.deadline);
   }
+  /** Does this review belong to what was last sent? One sent once and never changed can't have an older review, whatever the clocks say. */
+  const reviewCounts = (sub, rev) => !!(rev && rev.at) && (rev.at >= sub.submittedAt || ((sub.version || 1) === 1 && (rev.version || 1) === 1 && sub.firstSubmittedAt === sub.submittedAt));
   function statusOf(sub, rev) {
-    if (!rev || !rev.at || rev.at < sub.submittedAt) return (sub.version || 1) > 1 ? "resubmitted" : "awaiting";
+    if (!reviewCounts(sub, rev)) return (sub.version || 1) > 1 ? "resubmitted" : "awaiting";
     return rev.status;
   }
   const isOpen = (st) => st === "awaiting" || st === "resubmitted" || st === "inreview";
@@ -841,6 +844,8 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
   function urgency(sub) { if (!sub.neededBy) return null; const n = daysLeft(sub.neededBy); return n == null ? null : n <= 1 ? "urgent" : n <= 3 ? "soon" : "later"; }
   const firstName = (id) => id === "ai" ? "Brand Astra" : (nameOf(id) || "").split(" ")[0];
   const pill = (st) => h("span", { class: "pill st-" + st, text: STATUS[st] || st });
+  /** The automatic check is done and no person has picked it up yet. */
+  const checkedOnly = (r) => r.status === "inreview" && !!r.rev && r.rev.by === "ai";
   const scoreOf = (qc) => { const v = QC.map(([k]) => QC_VAL[qc && qc[k]]).filter((x) => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 100) : null; };
   const scoreBadge = (n) => h("span", { class: "score " + (n == null ? "na" : n >= 85 ? "hi" : n >= 60 ? "mid" : "lo"), text: n == null ? "—" : n });
   let toastTimer;
@@ -1414,7 +1419,7 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
             h("td", { class: "tnum" }, r.sub.neededBy ? h("span", { class: urgency(r.sub) === "urgent" ? "chip fail" : urgency(r.sub) === "soon" ? "chip minor" : "", text: (urgency(r.sub) === "urgent" ? "Urgent · " : "") + fmtDeadline(r.sub.neededBy) }) : "—",
               r.sub.audience === "External" ? h("div", { class: "small", text: "External" }) : null),
             h("td", { class: "tnum" }, isOpen(r.status) ? waitChip(r.sub.submittedAt) : r.rev && r.rev.at ? h("span", { class: "small", text: "took " + fmtDays(workDays(r.sub.submittedAt, new Date(r.rev.at).getTime())) }) : "—"),
-            h("td", null, scoreBadge(r.score)), h("td", null, pill(r.status), r.humanReq ? h("div", null, h("span", { class: "chip minor", style: "margin-top:4px", text: "Human review requested" })) : null, r.status === "inreview" && r.rev ? h("div", { class: "small", text: r.rev.by === S.uid ? "by you" : "by " + firstName(r.rev.by) }) : null,
+            h("td", null, scoreBadge(r.score)), h("td", null, pill(checkedOnly(r) ? "awaiting" : r.status), r.humanReq ? h("div", null, h("span", { class: "chip minor", style: "margin-top:4px", text: "Human review requested" })) : null, r.status === "inreview" && r.rev ? h("div", { class: "small", text: checkedOnly(r) ? "Automatic check done, your turn" : r.rev.by === S.uid ? "by you" : "by " + firstName(r.rev.by) }) : null,
               threadOf(r.uid, r.sid).length ? h("div", { class: "small", text: `💬 ${threadOf(r.uid, r.sid).length}` }) : null));
         })))),
     ];
@@ -1691,7 +1696,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
         if (q.askFormat) { q.fileErr = "First tell us what it is: a banner or a slide."; render(); return; }
         q.fileBusy = true; q.fileErr = ""; q.fileReport = null; q.fileStage = ""; render();
         try {
-          if (mode === "upload") { q.fileStage = "Uploading your file"; render(); if (!q.upload.link) q.upload.link = await S.autoQc.upload(q.upload.file); link = q.upload.link; q.link = link; FILES[link] = q.upload.file; }
+          // A chosen file is checked right here and not sent anywhere; it's only uploaded when it's submitted for review.
           q.fileReport = await S.autoQc.preview(link, q.format, q.copy, mode === "upload" ? q.upload.name : "", mode === "upload" ? q.upload.file : null, (t) => { q.fileStage = t; render(); }, q.audience || "External");
           q.fileReportCopy = q.copy;
           if (mode === "link" && !q.formatChosen && !q.twinSaid && TWINS.includes(q.format) && q.fileReport.report.facts && q.fileReport.report.facts.kind === "image") { q.askFormat = true; q.fileReport = null; }
@@ -1714,7 +1719,6 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
       };
       const removeFile = () => {
         if (q.upload && q.upload.preview) URL.revokeObjectURL(q.upload.preview);
-        if (q.upload && q.upload.link && q.link === q.upload.link) q.link = "";
         if (TWINS.includes(q.format)) q.formatChosen = false;
         q.upload = null; q.fileErr = ""; q.fileReport = null; q.formatNote = ""; q.askFormat = false; render();
         const d = $(".ai-card .drop"); if (d) d.focus();
@@ -2280,9 +2284,9 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
         h("p", { text: `Everyone signs in with their @${T.domain} Google account. Employees submit work and see only their own; the brand team reviews it, posts requests and sees the reports.` }))),
       h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", { text: `Brand team (${team.length})` }), h("span", { class: "sub", text: "Can review, approve and manage requests" })),
         h("form", { class: "composer", onsubmit: (e) => { e.preventDefault(); const v = addIn.value.trim().toLowerCase(); if (!v) return; setMarketing(v, true, addBtn); } }, addIn, addBtn),
-        h("div", null, team.map((email) => person(email, T.owners.includes(email) ? h("span", { class: "chip na", title: "Listed in Code.gs (CONFIG.ADMINS); change it there", text: "Owner" })
+        h("div", null, team.map((email) => person(email, T.owners.includes(email) ? h("span", { class: "chip na", title: "Owners are part of Brand Astra's setup", text: "Owner" })
           : email === S.uid ? h("span", { class: "chip na", text: "You" }) : (() => { const b = h("button", { class: "btn btn-ghost btn-sm" }, "Remove"); b.addEventListener("click", () => setMarketing(email, false, b)); return b; })()))),
-        h("div", { class: "hint", text: "Owners are set in Code.gs and can't be removed here. " + (window.BA && S.sys && !S.sys.email.on ? "Email is off, so tell the people you add yourself." : "Anyone you add gets an email with the link.") })),
+        h("div", { class: "hint", text: "Owners are part of Brand Astra's setup and can't be removed here. " + (window.BA && S.sys && !S.sys.email.on ? "Email is off, so tell the people you add yourself." : "Anyone you add gets an email with the link.") })),
       h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", { text: `Employees who have signed in (${employees.length})` }), h("span", { class: "sub", text: "Most recent first" })),
         search,
         shown.length ? h("div", null, shown.slice(0, 200).map((email) => person(email, (() => { const b = h("button", { class: "btn btn-ghost btn-sm" }, "Add to brand team"); b.addEventListener("click", () => setMarketing(email, true, b)); return b; })())))
@@ -2472,7 +2476,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     };
     const claimBtn = h("button", { class: "btn btn-ghost btn-sm", onclick: claim }, "Start review");
     dlg.replaceChildren(h("div", { class: "dlg" },
-      h("div", { class: "dlg-head" }, h("div", { style: "min-width:0;display:grid;gap:6px" }, h("span", { class: "tag", text: sub.kind + (fmt ? " · " + fmt.size : "") }), h("h2", { text: sub.title }), h("div", { class: "actions" }, pill(r.status), current ? scoreBadge(r.score) : null,
+      h("div", { class: "dlg-head" }, h("div", { style: "min-width:0;display:grid;gap:6px" }, h("span", { class: "tag", text: sub.kind + (fmt ? " · " + fmt.size : "") }), h("h2", { text: sub.title }), h("div", { class: "actions" }, pill(checkedOnly(r) ? "awaiting" : r.status), current ? scoreBadge(r.score) : null,
           isOpen(r.status) ? waitChip(sub.submittedAt) : null,
           claimedBy ? h("span", { class: "small", text: claimedBy === S.uid ? "You're reviewing" : `${nameOf(claimedBy)} is reviewing` }) : isOpen(r.status) ? claimBtn : null)),
         h("button", { class: "x", "aria-label": "Close", onclick: () => dlg.close() }, "×")),
@@ -2577,12 +2581,13 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     const fromQc = opts.fromQc;
     const openBriefs = S.briefs.filter((b) => !b.closed || (prev && prev.briefId === b.id));
     const st = { format: prev ? prev.format || "other" : fromQc ? S.qc.format : FORMAT_FOR_KIND[(briefById(opts.briefId) || {}).kind] || "square",
-      checks: prev && !revise ? { ...(prev.checks || {}) } : fromQc ? { ...S.qc.checks } : {}, copy: prev ? prev.copy || "" : fromQc ? S.qc.copy : "", ask: !!(fromQc && S.qc.askFormat) };
-    const prefillLink = prev ? prev.link || "" : fromQc ? S.qc.link || "" : "";
+      checks: prev && !revise ? { ...(prev.checks || {}) } : fromQc ? { ...S.qc.checks } : {}, copy: prev ? prev.copy || "" : fromQc ? S.qc.copy : "", ask: !!(fromQc && S.qc.askFormat),
+      file: fromQc && S.qc.mode !== "link" && S.qc.upload ? S.qc.upload.file : null, sent: "" };   // the chosen file is uploaded when they press Submit, and only once
+    const prefillLink = prev ? prev.link || "" : fromQc && !st.file ? S.qc.link || "" : "";
     const brief = h("select", { class: "field-in", id: "sb-brief", style: "width:100%" }, h("option", { value: "", text: "Not part of a request" }),
       openBriefs.map((b) => h("option", { value: b.id, selected: (opts.briefId || (prev && prev.briefId)) === b.id || null, text: `${b.title} · due ${fmtDeadline(b.deadline)}` })));
     const title = h("input", { class: "field-in", id: "sb-title", maxlength: "120", value: prev ? prev.title : "", placeholder: "e.g. EPR compliance pitch deck – West region" });
-    const kind = h("select", { class: "field-in", id: "sb-kind", style: "width:100%" }, KINDS.map((k) => h("option", { value: k, selected: (prev ? prev.kind : (briefById(opts.briefId) || {}).kind || Object.keys(FORMAT_FOR_KIND).find((x) => FORMAT_FOR_KIND[x] === st.format)) === k || null, text: k })));
+    const kind = h("select", { class: "field-in", id: "sb-kind", style: "width:100%" }, KINDS.map((k) => h("option", { value: k, selected: (prev ? prev.kind : (briefById(opts.briefId) || {}).kind || Object.keys(FORMAT_FOR_KIND).find((x) => FORMAT_FOR_KIND[x] === st.format) || (st.format === "other" ? "Other" : DIGITAL_KIND)) === k || null, text: k })));
     const team = h("input", { class: "field-in", id: "sb-team", maxlength: "60", value: prev ? prev.team || "" : rememberedTeam(), placeholder: "e.g. Sales, EPR, Recykal.Market" });
     const link = h("input", { class: "field-in", id: "sb-link", type: "url", value: prefillLink, placeholder: "https://docs.google.com/presentation/d/…" });
     const desc = h("textarea", { class: "field-in", id: "sb-desc", maxlength: "2000", placeholder: "What is it, and what should the reviewer look at first?" }); desc.value = prev ? prev.notes || "" : "";
@@ -2606,10 +2611,23 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     brief.addEventListener("change", () => { const b = briefById(brief.value); if (b && b.kind) { kind.value = b.kind; if (FORMAT_FOR_KIND[b.kind] && FORMAT_FOR_KIND[b.kind] !== st.format) { st.format = FORMAT_FOR_KIND[b.kind]; st.checks = {}; drawQc(); } } });
     drawQc();
     const err = h("div", { class: "err", role: "alert" });
+    const fileNote = h("span", { class: "small", role: "status" }), fileBox = h("div", { style: "display:grid;gap:8px" });
+    const pickInput = h("input", { type: "file", hidden: true, accept: UPLOAD_ACCEPT, id: "sb-file", onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+      const pbm = uploadProblem(f); if (pbm) { err.textContent = pbm; return; }
+      err.textContent = ""; st.file = f; st.sent = "";
+      st.guess = guessFormat(f, st.said ? st.format : "").then((k) => { st.ask = k === "ask"; drawQc(); }); drawFile(); } });
+    /** Either a link, or a file from this computer. */
+    const drawFile = () => fileBox.replaceChildren(...(st.file
+      ? [h("div", { class: "actions" }, h("b", { id: "sb-file-name", style: "overflow-wrap:anywhere", text: st.file.name }), h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => pickInput.click() }, "Change"),
+          h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => { st.file = null; st.sent = ""; st.ask = false; drawQc(); drawFile(); link.focus(); } }, "Remove")),
+        h("div", { class: "hint", text: "This file is sent to the brand team when you submit." }), fileNote]
+      : [link, S.autoQc && S.autoQc.upload ? h("div", { class: "actions" }, h("span", { class: "hint", text: "No link? " }), h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => pickInput.click() }, icon("upload"), "Upload a file")) : null,
+        h("div", { class: "hint", text: "Set sharing to “Anyone at Recykal with the link can view” so the brand team can open it." })]).filter(Boolean));
+    drawFile();
     const submit = async () => {
       err.textContent = "";
       if (!title.value.trim()) { err.textContent = "Add a title so the brand team knows what this is."; return; }
-      const lp = linkProblem(link.value); if (lp) { err.textContent = lp; link.focus(); return; }
+      const lp = st.file ? "" : linkProblem(link.value); if (lp) { err.textContent = lp; link.focus(); return; }
       if (desc.value.trim().length < 10) { err.textContent = "Add a short description of the work."; desc.focus(); return; }
       if (!channel.value) { err.textContent = "Choose where this will be used."; channel.focus(); return; }
       if (st.guess) await st.guess;
@@ -2619,8 +2637,10 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
       const issues = checkCopy(copy.value);
       const btns = dlg.querySelectorAll(".dlg-foot button"); btns.forEach((x) => (x.disabled = true));
       try {
-        const sid = edit ? edit.sid : newId(); const now = nowIso();
-        const entry = { briefId: brief.value || "", title: title.value.trim(), kind: kind.value, team: team.value.trim(), link: link.value.trim(), notes: desc.value.trim(),
+        if (st.file && !st.sent) { fileNote.textContent = `Sending ${st.file.name}…`; try { st.sent = await S.autoQc.upload(st.file); } finally { fileNote.textContent = ""; } FILES[st.sent] = st.file; }
+        const sid = edit ? edit.sid : newId(); let now = nowIso();
+        if (prev && now <= prev.submittedAt) now = new Date(new Date(prev.submittedAt).getTime() + 1).toISOString();   // a slow clock must not make a change look old
+        const entry = { briefId: brief.value || "", title: title.value.trim(), kind: kind.value, team: team.value.trim(), link: st.file ? st.sent : link.value.trim(), notes: desc.value.trim(),
           channel: channel.value, audience: audience.value, neededBy: neededBy.value || "",
           format: st.format, checks: { ...st.checks }, copy: copy.value.trim(), precheck: { score: S.autoQc ? Math.max(0, 100 - issues.reduce((a, i) => a + (i.sev === "error" ? 20 : i.sev === "warn" ? 8 : 3), 0)) : preScore(st.format, st.checks, issues), issues: issues.slice(0, 12) },
           submittedAt: now, firstSubmittedAt: prev ? prev.firstSubmittedAt || prev.submittedAt : now, version: prev ? (revise ? (prev.version || 1) + 1 : prev.version || 1) : 1 };
@@ -2640,14 +2660,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
         h("div", { class: "field full" }, h("label", { for: "sb-title", text: "Title" }), title),
         h("div", { class: "field" }, h("label", { for: "sb-kind", text: "Type of work" }), kind),
         h("div", { class: "field" }, h("label", { for: "sb-team", text: "Your team" }), team),
-        h("div", { class: "field full" }, h("label", { for: "sb-link", text: "Google Slides, Docs or Drive link" }), link,
-          S.autoQc && S.autoQc.upload ? (() => { const st2 = h("span", { class: "small" });
-            const fi = h("input", { type: "file", hidden: true, accept: UPLOAD_ACCEPT, id: "sb-file", onchange: async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-              const pbm = uploadProblem(f); if (pbm) { err.textContent = pbm; return; }
-              st.guess = guessFormat(f, st.said ? st.format : "").then((k) => { st.ask = k === "ask"; drawQc(); });
-              st2.textContent = "Uploading " + f.name + "…"; try { link.value = await S.autoQc.upload(f); FILES[link.value] = f; st2.textContent = "Uploaded " + f.name; err.textContent = ""; } catch (x) { st2.textContent = ""; err.textContent = x.message || String(x); } } });
-            return h("div", { class: "actions" }, h("span", { class: "hint", text: "No link? " }), h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => fi.click() }, icon("upload"), "Upload a file"), fi, st2); })() : null,
-          h("div", { class: "hint", text: "Set sharing to “Anyone at Recykal with the link can view” so the brand team can open it." })),
+        h("div", { class: "field full" }, h("label", { for: "sb-link", text: "Your work: a Google link or a file" }), fileBox, pickInput),
         h("div", { class: "field" }, h("label", { for: "sb-channel", text: "Where will it be used?" }), channel),
         h("div", { class: "field" }, h("label", { for: "sb-audience", text: "Audience" }), audience),
         h("div", { class: "field" }, h("label", { for: "sb-needed", text: "Needed by (optional)" }), neededBy, h("div", { class: "hint", text: `Reviews take up to ${SLA_DAYS} working days; within 1 day is marked urgent.` })),

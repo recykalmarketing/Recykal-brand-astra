@@ -349,6 +349,8 @@ function write(path, op, data) {
         // Skip what hasn't changed, and an older copy from a tab that was left open.
         const was = before[sid];
         if (was && (JSON.stringify(was) === JSON.stringify(e) || e.version < was.version || (e.version === was.version && e.submittedAt < was.submittedAt))) return;
+        // The time comes from the server: a computer whose clock is a minute fast would otherwise make its own check look older than the work.
+        e.submittedAt = new Date().toISOString(); e.firstSubmittedAt = was ? was.firstSubmittedAt || was.submittedAt : e.submittedAt;
         const row = fresh.filter((r) => r.key === sid)[0];
         writeRow_("Submissions", row && row.row, [sid, email, name, e.team, e.title, e.kind, e.format, e.channel, e.audience, e.neededBy, e.link, e.notes, briefs[e.briefId] || "", e.submittedAt, e.version, e.precheck.score, { email: email, entry: e }]);
         const prev = before[sid];
@@ -493,17 +495,20 @@ function remindAssignees_() {
   });
 }
 
+/** Does this review belong to what was last sent? One sent once and never changed can't have an older review, whatever the clocks say. */
+function counts_(e, rv) { return !!(rv && rv.at) && (rv.at >= e.submittedAt || ((e.version || 1) === 1 && (rv.version || 1) === 1 && e.firstSubmittedAt === e.submittedAt)); }
+
 /** Runs every morning: deadline reminders, then a summary of the review queue for admins. */
 function dailyDigest() {
   try { remindAssignees_(); } catch (e) { console.warn("Reminders failed: " + e); }
   const reviews = {}; rows_("Reviews").forEach((r) => { reviews[r.key] = r.obj.review; });
   const now = Date.now();
   const open = rows_("Submissions").map((r) => ({ sid: r.key, email: r.obj.email, e: r.obj.entry, rv: reviews[r.key] }))
-    .filter((x) => !x.rv || x.rv.at < x.e.submittedAt || x.rv.status === "inreview");
+    .filter((x) => !counts_(x.e, x.rv) || x.rv.status === "inreview");
   if (!open.length) return;
   const over = open.filter((x) => workDays_(x.e.submittedAt, now) > CONFIG.SLA_WORKING_DAYS);
   const urgent = open.filter((x) => x.e.neededBy && (new Date(x.e.neededBy + "T23:59:59").getTime() - now) < 2 * 86400000);
-  const line = (x) => `<li><b>${esc_(x.e.title)}</b> · ${esc_(nameOf_(x.email))} · waiting ${workDays_(x.e.submittedAt, now).toFixed(1)} working days${x.e.neededBy ? " · needed by " + x.e.neededBy : ""}${x.rv && x.rv.status === "inreview" && x.rv.at >= x.e.submittedAt ? (x.rv.by === "ai" ? " · <b>passed the automatic check, needs the eye check</b>" : " · being reviewed by " + esc_(nameOf_(x.rv.by))) : ""}</li>`;
+  const line = (x) => `<li><b>${esc_(x.e.title)}</b> · ${esc_(nameOf_(x.email))} · waiting ${workDays_(x.e.submittedAt, now).toFixed(1)} working days${x.e.neededBy ? " · needed by " + x.e.neededBy : ""}${x.rv && x.rv.status === "inreview" && counts_(x.e, x.rv) ? (x.rv.by === "ai" ? " · <b>passed the automatic check, needs the eye check</b>" : " · being reviewed by " + esc_(nameOf_(x.rv.by))) : ""}</li>`;
   sendMail_({ to: admins_().join(","), subject: `${open.length} waiting for review${over.length ? " · " + over.length + " over SLA" : ""}`,
     body: `<p>Good morning. <b>${open.length}</b> submission(s) are waiting for a brand check.</p>
       ${urgent.length ? "<p><b>Urgent (needed within 2 days)</b></p><ul>" + urgent.map(line).join("") + "</ul>" : ""}
@@ -600,7 +605,7 @@ function saveAutoCheck(uid, sid, report) {
   try {
     const row = rows_("Reviews").filter((r) => r.key === sid)[0];
     const prev = row && row.obj.review;
-    if (prev && prev.by !== "ai" && prev.at >= entry.submittedAt && prev.status !== "inreview" && !isAdmin_(email)) return { skipped: true, status: prev.status, score: prev.score };
+    if (prev && prev.by !== "ai" && counts_(entry, prev) && prev.status !== "inreview" && !isAdmin_(email)) return { skipped: true, status: prev.status, score: prev.score };
     const at = new Date().toISOString();
     rv = { status: status, qc: ev.qc, score: ev.score, comment: rep.summary, at: at, by: "ai", version: entry.version || 1, ai: rep,
       history: ((prev && prev.history) || []).concat(status === "inreview" ? [] : [{ status: status, score: ev.score, at: at, by: "ai", version: entry.version || 1 }]).slice(-20) };
