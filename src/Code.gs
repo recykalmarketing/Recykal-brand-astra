@@ -197,7 +197,7 @@ function cleanReview_(r, email) {
   const rules = {}; let score = Math.max(0, Math.min(100, Number(r.score) || 0));
   if (r.rules && typeof r.rules === "object") {
     BRAND.rules.forEach((x) => { const v = r.rules[x.id]; rules[x.id] = ["pass", "fail", "na"].indexOf(v) >= 0 ? v : "pass"; });
-    const ev = BRAND.evaluate(r.format || "other", Object.keys(rules).reduce((o, k) => { o[k] = { status: rules[k] }; return o; }, {}));
+    const ev = BRAND.evaluate(r.format || "other", Object.keys(rules).reduce((o, k) => { o[k] = { status: rules[k], whole: k === "Y2" && r.offDeck === true }; return o; }, {}));
     score = ev.score; QC_KEYS.forEach((k) => { qc[k] = ev.qc[k]; });
   }
   return { status: r.status, qc: qc, rules: r.rules ? rules : undefined, score: score, comment: str_(r.comment, 3000),
@@ -537,7 +537,6 @@ function setup() {
 // =====================================================================
 
 const FORMAT_KEYS_ = ["slide", "square", "portrait", "story", "landscape", "email", "document", "html", "other"];
-const SEV_ORDER_ = { critical: 0, major: 1, minor: 2 };
 const PPTX_MIME_ = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 const QC_FILE_LIMIT_ = 25 * 1024 * 1024;   // any file up to 25 MB; the page checks PowerPoint, PDF, Word, HTML and images in full
 
@@ -576,8 +575,9 @@ function cleanCheck_(x, format) {
     const c = given[r.id] || {};
     let st = ["pass", "fail", "na", "unsure"].indexOf(c.status) >= 0 ? c.status : "unsure";
     if (r.f.indexOf(format) < 0) st = "na";
-    results[r.id] = { status: st };
-    checks.push({ id: r.id, status: st, evidence: str_(c.evidence, 600), where: str_(c.where, 160), fix: str_(c.fix, 400), by: st === "unsure" ? "reviewer" : r.f.indexOf(format) < 0 ? "rule" : "measured" });
+    const whole = r.id === "Y2" && st === "fail" && c.whole === true ? true : undefined;   // the whole deck is off our template
+    results[r.id] = { status: st, whole: whole };
+    checks.push({ id: r.id, status: st, evidence: str_(c.evidence, 600), where: str_(c.where, 160), fix: str_(c.fix, 400), by: st === "unsure" ? "reviewer" : r.f.indexOf(format) < 0 ? "rule" : "measured", whole: whole });
   });
   let facts = {}; try { facts = JSON.parse(JSON.stringify(x.facts || {})); } catch (e) {}
   if (JSON.stringify(facts).length > 20000) facts = { kind: str_(facts.kind, 10), pages: Number(facts.pages) || 0, ratio: Number(facts.ratio) || null };
@@ -594,7 +594,7 @@ function saveAutoCheck(uid, sid, report) {
   const clean = cleanCheck_(report, format);
   const ev = BRAND.evaluate(format, clean.results, { approveAt: CONFIG.APPROVE_AT, changesAt: CONFIG.CHANGES_AT });
   const rep = clean.report;
-  const fails = rep.checks.filter((c) => c.status === "fail").sort((a, b) => SEV_ORDER_[BRAND.ruleById[a.id].sev] - SEV_ORDER_[BRAND.ruleById[b.id].sev]);
+  const fails = BRAND.failsOf(rep.checks);
   rep.fixes = fails.map((c) => (c.where ? c.where + ": " : "") + (c.fix || c.evidence)).slice(0, 8);
   rep.deductions = ev.deductions; rep.needsHuman = ev.needsHuman; rep.eye = rep.checks.filter((c) => c.by === "reviewer").map((c) => c.id);
   rep.criteria = {}; BRAND.groups.forEach(([g]) => { rep.criteria[g] = { rating: ev.qc[g], feedback: fails.filter((c) => BRAND.ruleById[c.id].g === g).map((c) => c.evidence).join(" ").slice(0, 600) || "No problem found." }; });

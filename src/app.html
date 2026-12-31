@@ -1514,7 +1514,7 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
     L5: "Something is too close to the logo", L6: "This is the wrong version of the logo", L7: "A product logo was changed",
     C1: "Some colours aren't ours", C2: "Not the right product colour", C3: "One colour fades into another", C4: "Some text is hard to read",
     T1: "Some text isn't in our font, Poppins", T2: "The text size or heading needs a change", T3: "Some text has an effect we don't use",
-    Y1: "The size is wrong", Y2: "The slides don't follow our deck template", Y3: "The footer is missing or wrong", Y4: "The corner shapes are missing",
+    Y1: "The size is wrong", Y2: "Some slides don't follow our presentation template", Y3: "The footer is missing or wrong", Y4: "The corner shapes are missing",
     Y5: "It doesn't match our template", Y6: "Some text is too close to the edge", Y7: "Things don't line up", Y8: "It isn't built on our template",
     I1: "A picture is blurry or stretched", I2: "The pictures don't show our real work", I3: "The icons don't match each other", I4: "Partner logos are too big or uneven", I5: "We may not have the right to use a picture",
     W1: "Our company name is written wrongly", W2: "The funding figure is wrong", W3: "A number doesn't match our fact sheet", W4: "A product name is written wrongly",
@@ -1530,7 +1530,7 @@ a.lg-switch { text-decoration: underline; text-underline-offset: 3px; }
   function downloadReport(res, fileName) {
     const ai = res.report, R = BRAND.ruleById, esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
     const checks = (ai.checks || []).filter((c) => R[c.id]);
-    const fails = checks.filter((c) => c.status === "fail").sort((a, b) => SEV_RANK[R[a.id].sev] - SEV_RANK[R[b.id].sev]);
+    const fails = BRAND.failsOf(checks);
     const passed = checks.filter((c) => c.status === "pass"), eye = checks.filter((c) => c.status === "unsure");
     const verdict = res.decision === "pending" ? "Ready to submit" : res.decision === "changes" ? "Almost there" : "Not ready yet";
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>Brand QC report · ${esc(fileName)}</title><style>
@@ -1540,7 +1540,7 @@ body{font-family:Poppins,Arial,sans-serif;color:#111;max-width:760px;margin:32px
 <p class="meta">Recykal Brand Astra · Brand QC report</p><h1>${esc(fileName)}</h1>
 <p class="meta">${esc(FORMATS[ai.format] ? FORMATS[ai.format].name + " · " + FORMATS[ai.format].size : "")} · checked ${esc(fmtDateTime(ai.checkedAt))}</p>
 <p><span class="score">${esc(res.score)}</span> / 100 · <b>${esc(verdict)}</b><br>${esc(ai.summary || "")}</p>
-${fails.length ? `<h2>What to fix (${fails.length})</h2>` + fails.map((c) => `<div class="item ${R[c.id].sev}"><div class="tag">${esc(FIX_LABEL[R[c.id].sev])}${c.where ? " · " + esc(c.where) : ""}</div><b>${esc(problemName(c.id))}</b><div>${esc(c.evidence)}</div>${c.fix ? `<div class="how"><b>How to fix:</b> ${esc(c.fix)}</div>` : ""}</div>`).join("") : "<h2>Nothing to fix</h2>"}
+${fails.length ? `<h2>What to fix (${fails.length})</h2>` + fails.map((c) => `<div class="item ${c.sev}"><div class="tag">${esc(FIX_LABEL[c.sev])}${c.where ? " · " + esc(c.where) : ""}</div><b>${esc(c.id === "Y2" && c.sev === "critical" ? "This isn't our presentation template" : problemName(c.id))}</b><div>${esc(c.evidence)}</div>${c.fix ? `<div class="how"><b>How to fix:</b> ${esc(c.fix)}</div>` : ""}</div>`).join("") : "<h2>Nothing to fix</h2>"}
 ${eye.length ? `<h2>The brand team checks by eye (${eye.length})</h2><ul>${eye.map((c) => `<li>${esc(plainName(c.id))}</li>`).join("")}</ul>` : ""}
 ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c) => `<li>${esc(plainName(c.id))}</li>`).join("")}</ul>` : ""}
 <p class="meta">Score: every file starts at 100; Must fix −25, Should fix −10, Small fix −3. 85+ is ready for the brand team.</p></body></html>`;
@@ -1553,7 +1553,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     if (!ai.checks) return aiReportLegacy(ai, score, opts);
     const R = BRAND.ruleById; const auto = ai.v >= 3;
     const checks = ai.checks.filter((c) => R[c.id]);
-    const fails = checks.filter((c) => c.status === "fail").sort((a, b) => SEV_RANK[R[a.id].sev] - SEV_RANK[R[b.id].sev]);
+    const fails = BRAND.failsOf(checks);
     const eye = checks.filter((c) => c.status === "unsure");
     const passed = checks.filter((c) => c.status === "pass");
     const f = ai.facts || {};
@@ -1561,8 +1561,8 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     const chip = (cls, text, title) => h("span", { class: "chip " + cls, title: title || null, text });
     const eyeWords = [...new Set(eye.map((c) => EYE_WORD[c.id]).filter(Boolean))];
     const listWords = (ws) => ws.length <= 1 ? ws.join("") : ws.slice(0, -1).join(", ") + " and " + ws[ws.length - 1];
-    const fixItem = (c) => { const r = R[c.id]; return h("div", { class: "fix-item sev-" + r.sev, title: `Brand rule ${c.id}: ${r.t}${r.ref ? " (" + r.ref + ")" : ""}` },
-      h("div", { class: "fix-top" }, h("span", { class: "chip sev-" + r.sev, text: FIX_LABEL[r.sev] }), h("b", { text: problemName(c.id) }), c.where ? h("span", { class: "fix-where", text: c.where }) : null),
+    const fixItem = (c) => { const r = R[c.id]; return h("div", { class: "fix-item sev-" + c.sev, title: `Brand rule ${c.id}: ${r.t}${r.ref ? " (" + r.ref + ")" : ""}` },
+      h("div", { class: "fix-top" }, h("span", { class: "chip sev-" + c.sev, text: FIX_LABEL[c.sev] }), h("b", { text: c.id === "Y2" && c.sev === "critical" ? "This isn't our presentation template" : problemName(c.id) }), c.where ? h("span", { class: "fix-where", text: c.where }) : null),
       c.evidence ? h("p", { class: "fix-what", text: c.evidence }) : null,
       c.fix ? h("p", { class: "fix-how" }, h("b", { text: "How to fix: " }), c.fix) : null); };
     return h("div", { class: "ai-report" },
@@ -1679,7 +1679,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
       else if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") { const s = await BRAND_CHECK.pdfShape(f); r = s.ratio; many = s.pages > 1; if (Math.abs(r - 8.5 / 11) < 0.005) return "document"; } } catch (e) {}
     if (r == null) return null;
     const best = Object.entries({ slide: 16 / 9, square: 1, portrait: 0.8, story: 0.5625, email: 2.6, document: 210 / 297 }).sort((a, b) => Math.abs(a[1] - r) - Math.abs(b[1] - r))[0];
-    if (Math.abs(best[1] - r) / best[1] >= 0.03) return null;
+    if (Math.abs(best[1] - r) / best[1] >= 0.03) return many && r > 1.2 && r < 2 ? "slide" : null;   // A4 sideways or 4:3 with several pages: a presentation in the wrong size
     return best[0] !== "slide" ? best[0] : TWINS.includes(chosen) ? chosen : many ? "slide" : "ask";
   }
   function viewQC() {
@@ -2529,7 +2529,8 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
     const measured = {}; if (rev.ai && rev.ai.v >= 3) rev.ai.checks.forEach((c) => { if (c.by === "measured") measured[c.id] = c; });
     const rules = {}; BRAND.rules.forEach((x) => { const v = prevRules[x.id]; rules[x.id] = !x.f.includes(rfmt) ? "na" : v === "fail" || v === "na" || v === "pass" ? v : ""; });
     const open = () => BRAND.rules.filter((x) => x.f.includes(rfmt) && !rules[x.id]);
-    const evalNow = () => BRAND.evaluate(rfmt, Object.fromEntries(Object.entries(rules).map(([k, v]) => [k, { status: v || "unsure" }])));
+    const offDeck = !!(measured.Y2 && measured.Y2.whole);   // the check found the whole deck off our template
+    const evalNow = () => BRAND.evaluate(rfmt, Object.fromEntries(Object.entries(rules).map(([k, v]) => [k, { status: v || "unsure", whole: k === "Y2" && offDeck }])));
     const comment = h("textarea", { class: "field-in", id: "rv-comment", placeholder: "What should they fix? Name the slide or element and the rule." });
     comment.value = current && rev.by !== "ai" ? rev.comment || "" : "";   // the automatic check's summary is in step 2, not the reviewer's message
     const err = h("div", { class: "err", role: "alert" });
@@ -2568,7 +2569,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
       if (status === "approved" && ev.deductions.some((d) => d.sev !== "minor") && !comment.value.trim()) { err.textContent = "A critical or major rule is marked as failed. Add a note explaining why you're approving anyway."; return; }
       dlg.querySelectorAll(".dlg-foot button").forEach((x) => (x.disabled = true));
       const at = nowIso();
-      const entry = { status, comment: comment.value.trim(), qc: { ...qc }, rules: Object.fromEntries(Object.entries(rules).map(([k, v]) => [k, v || "unsure"])), score: sc, ai: rev.ai || undefined, at, by: S.uid, version: sub.version || 1, history: (rev.history || []).concat([{ status, score: sc, at, by: S.uid, version: sub.version || 1 }]).slice(-20) };
+      const entry = { status, comment: comment.value.trim(), qc: { ...qc }, offDeck: offDeck || undefined, rules: Object.fromEntries(Object.entries(rules).map(([k, v]) => [k, v || "unsure"])), score: sc, ai: rev.ai || undefined, at, by: S.uid, version: sub.version || 1, history: (rev.history || []).concat([{ status, score: sc, at, by: S.uid, version: sub.version || 1 }]).slice(-20) };
       try { const ref = S.db.doc("reviews/" + r.uid);
         if (S.allReviews[r.uid]) await ref.update({ items: { [r.sid]: entry }, updatedAt: at }); else await ref.set({ items: { [r.sid]: entry }, updatedAt: at });
         if (status === "approved" && feature.checked) await S.db.doc("showcase/" + r.sid).set({ title: sub.title, kind: sub.kind, format: sub.format || "other", team: sub.team || "", link: sub.link, score: sc, note: featNote.value.trim(), owner: r.uid, approvedAt: at, by: S.uid });
@@ -3023,7 +3024,7 @@ ${passed.length ? `<h2>Already right (${passed.length})</h2><ul>${passed.map((c)
       results[r.id] = c; return c;
     });
     const ev = BRAND.evaluate(format, results);
-    const bad = checks.filter((c) => c.status === "fail").sort((a, b) => SEV_RANK[BRAND.ruleById[a.id].sev] - SEV_RANK[BRAND.ruleById[b.id].sev]);
+    const bad = BRAND.failsOf(checks);
     const eye = checks.filter((c) => c.by === "reviewer");
     const criteria = {}; BRAND.groups.forEach(([g]) => { criteria[g] = { rating: ev.qc[g], feedback: bad.filter((c) => BRAND.ruleById[c.id].g === g).map((c) => c.evidence).join(" ") || "No measured problem." }; });
     const summary = bad.length ? `${bad.length === 1 ? "1 thing" : bad.length + " things"} to fix.` : "Nothing to fix.";

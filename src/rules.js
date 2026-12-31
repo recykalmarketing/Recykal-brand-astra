@@ -83,7 +83,7 @@ const BRAND = (() => {
     { id: "T3", g: "type", sev: "minor", m: true, t: "No faux styling", d: "No all-caps paragraphs, underlines for emphasis, outlined, shadowed or stretched type.", ref: "p.22" },
 
     { id: "Y1", g: "layout", sev: "critical", m: true, f: ["slide", "square", "portrait", "story", "landscape", "email", "document", "other"], t: "Right size and ratio", d: "Presentation 16:9 (1920×1080) · post 1080×1080 · portrait 1080×1350 · story 1080×1920 · banner 1920×1080 · email header 650×250, or 1300×500 for sharper pictures · brand document A4 portrait (US Letter accepted).", ref: "p.23–26" },
-    { id: "Y2", g: "layout", sev: "major", m: true, f: ["slide"], t: "Master deck structure", d: "Cover on black (or a dark photo) with the full logo and tagline; content slides with the title at the top left (and the Recykal mark top-right where the layout has it); a closing “Thank You!” slide with www.recykal.com, marketing@recykal.com and +91 7799996255.", ref: "Deck 1, 2–16, 17" },
+    { id: "Y2", g: "layout", sev: "major", m: true, f: ["slide"], t: "Master deck structure", d: "Cover on black (or a dark photo) with the full logo and tagline; content slides with the title at the top left (and the Recykal mark top-right where the layout has it); a closing “Thank You!” slide with www.recykal.com, marketing@recykal.com and +91 7799996255. A deck that isn't on the template at all is a “Must fix”.", ref: "Deck 1, 2–16, 17" },
     { id: "Y3", g: "layout", sev: "major", m: true, f: ["slide", "document", "html"], t: "Footer on every page", d: `Slides: “Private & Confidential” bottom-left and “© ${year}, All rights reserved” bottom-right. Documents: “Private & Confidential I © ${year}, All rights reserved” bottom-left and www.recykal.com bottom-right. Always the current year.`, ref: "Deck 1–16" },
     { id: "Y4", g: "layout", sev: "minor", m: true, f: ["slide", "document"], t: "Template corner shapes", d: "The green diagonal top-left and purple diagonal bottom-right from the master deck; no extra decorative shapes.", ref: "Deck 2–16" },
     { id: "Y5", g: "layout", sev: "critical", m: true, hold: true, f: DIGITAL, t: "Social media template", d: "Built on the official template. Posts: logo with tagline top-left, 50 px from the edges; www.recykal.com bottom-left, lined up with the logo; under it the black strip, 10 px thick and as wide as the logo, touching the bottom edge; no divider lines in the footer. The centred version has the logo at the top centre, the website at the bottom centre and no strip. Stories and banners: logo with tagline top-left, 100 px (story) or 60 px (banner) from the edges. Email header (650×250): logo with tagline top-left, 20 px from the edges and 121 px wide.", ref: "Social Media Template" },
@@ -393,17 +393,27 @@ const BRAND = (() => {
     return colourFindings(small.map((x) => ({ hex: x.hex, where: x.where, count: x.pct })), contextFor).rows.filter((x) => x.kind !== "near");
   }
 
+  // A deck that isn't on our template at all (the check marks it "whole") is a must-fix, not one more small slip.
+  const sevOf = (id, results) => id === "Y2" && results && results.Y2 && results.Y2.status === "fail" && results.Y2.whole ? "critical" : (ruleById[id] || {}).sev;
+  /** The failed checks, most important first (the wrong template before anything else), each with how serious it is here. */
+  function failsOf(checks) {
+    const known = (checks || []).filter((c) => c && ruleById[c.id]), results = {}; known.forEach((c) => { results[c.id] = c; });
+    const rank = { critical: 1, major: 2, minor: 3 }, key = (c) => c.id === "Y2" && c.sev === "critical" ? 0 : rank[c.sev];
+    return known.filter((c) => c.status === "fail").map((c) => Object.assign({}, c, { sev: sevOf(c.id, results) })).sort((a, b) => key(a) - key(b));
+  }
+
   /** Score a checklist. results: {ruleId: {status: pass|fail|unsure|na}} → score, decision, six-group ratings. */
   function evaluate(format, results, cfg) {
+    const sevIn = (r) => sevOf(r.id, results);
     cfg = cfg || {}; const approveAt = cfg.approveAt || 85, changesAt = cfg.changesAt || 60;
     let score = 100, cap = 100, hold = false; const deductions = [], needsHuman = [], qc = {};
     groups.forEach(([g]) => { qc[g] = "pass"; });
     rules.forEach((r) => {
       const res = results[r.id]; const st = r.f.indexOf(format || "other") < 0 ? "na" : res ? res.status : "unsure";
       if (st === "fail") {
-        score -= POINTS[r.sev]; deductions.push({ id: r.id, sev: r.sev, pts: POINTS[r.sev] });
-        if (CAP[r.sev]) cap = Math.min(cap, CAP[r.sev]);
-        qc[r.g] = r.sev === "minor" ? (qc[r.g] === "fail" ? "fail" : "minor") : "fail";
+        const sev = sevIn(r); score -= POINTS[sev]; deductions.push({ id: r.id, sev: sev, pts: POINTS[sev] });
+        if (CAP[sev]) cap = Math.min(cap, CAP[sev]);
+        qc[r.g] = sev === "minor" ? (qc[r.g] === "fail" ? "fail" : "minor") : "fail";
       } else if (st === "unsure") { if (r.sev !== "minor") needsHuman.push(r.id); if (r.hold) hold = true; }
     });
     score = Math.max(0, Math.min(score, cap));
@@ -413,6 +423,6 @@ const BRAND = (() => {
     return { score: score, decision: decision, held: held, qc: qc, deductions: deductions, needsHuman: needsHuman };
   }
 
-  return { isGoldBrown, isLight, days, dayIn, greetedDay, leadColour, mainColours, productIn, productOfFile, colourFindings, copyMeasured, PIXEL_MIN_PCT, smallOffPalette, plainColour, colourWords, joinWords, primary, secondary, SECONDARY_SHARE, products, templateAccents, gradients, contact, year, groups, rules, ruleById, POINTS, CAP, facts, copyRules, ACRONYMS,
+  return { sevOf, failsOf, isGoldBrown, isLight, days, dayIn, greetedDay, leadColour, mainColours, productIn, productOfFile, colourFindings, copyMeasured, PIXEL_MIN_PCT, smallOffPalette, plainColour, colourWords, joinWords, primary, secondary, SECONDARY_SHARE, products, templateAccents, gradients, contact, year, groups, rules, ruleById, POINTS, CAP, facts, copyRules, ACRONYMS,
     checkCopy, classifyColour, evaluate, hexRgb, dist, nearest, isNeutral, productColours };
 })();

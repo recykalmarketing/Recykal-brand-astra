@@ -18,7 +18,7 @@ const BRAND_CHECK = (() => {
   const fits = (ratio, format) => Math.abs(ratio - RATIO[format]) / RATIO[format] < 0.02;
   const LETTER = 8.5 / 11;                                   // brand documents: A4, or US Letter for US partners
   /** The page's shape in everyday words. */
-  const shapeWords = (r) => Math.abs(r - 1) < 0.04 ? "a square" : r > 1 ? (r > 1.7 ? "a wide page" : "a page that isn't wide enough") : (r > 0.7 ? "an upright page" : "a tall page");
+  const shapeWords = (r) => Math.abs(r - 1) < 0.04 ? "a square" : r > 1 ? (r > 1.7 ? "a wide page" : Math.abs(r - 297 / 210) < 0.02 ? "an A4 page turned sideways" : Math.abs(r - 4 / 3) < 0.02 ? "the old 4:3 slide shape" : "a page that isn't wide enough") : (r > 0.7 ? "an upright page" : "a tall page");
   const sizeWords = (format) => format === "document" ? "A4, upright (210 × 297 mm)" : PX[format].join(" × ") + " px" + (format === "email" ? " (or 1300 × 500 px, which looks sharper)" : "");
   const cap = (s) => /^www/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1);
   /** The start of a text, cut between words. */
@@ -449,7 +449,9 @@ const BRAND_CHECK = (() => {
     const imageSize = async (p) => {
       if (p in bitmaps) return bitmaps[p];
       bitmaps[p] = null; const f = zip.file(p);
-      if (f && /\.(png|jpe?g|gif|webp|bmp)$/i.test(p)) { try { const b = await createImageBitmap(await f.async("blob")); bitmaps[p] = [b.width, b.height]; b.close && b.close(); } catch (e) {} }
+      if (f && /\.(png|jpe?g|gif|webp|bmp)$/i.test(p)) { try { const b = await createImageBitmap(await f.async("blob")); bitmaps[p] = [b.width, b.height];
+        if (Math.abs(b.width / b.height / (CX / CY) - 1) < 0.05) { const c = document.createElement("canvas"); c.width = 480; c.height = Math.round(480 * CY / CX); const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(b, 0, 0, c.width, c.height); bitmaps[p].push({ data: x.getImageData(0, 0, c.width, c.height).data, W: c.width, H: c.height }); }   // slide-shaped: it may be a slide's whole background
+        b.close && b.close(); } catch (e) {} }
       return bitmaps[p];
     };
 
@@ -617,7 +619,7 @@ const BRAND_CHECK = (() => {
       for (const im of pg.images) {
         const target = im.rels && im.rels[im.embed] && im.rels[im.embed].target; im.file = target || ""; delete im.rels;
         const s = target ? await imageSize(target) : null;
-        if (s) { const c = im.crop || [0, 0, 0, 0]; const cw = s[0] * (1 - c[0] - c[2]), ch = s[1] * (1 - c[1] - c[3]); im.pxW = cw; im.pxH = ch; if (im.w > 0 && im.h > 0) im.distort = Math.abs((cw / ch) / ((im.w * CX) / (im.h * CY)) - 1); }
+        if (s) { const c = im.crop || [0, 0, 0, 0]; const cw = s[0] * (1 - c[0] - c[2]), ch = s[1] * (1 - c[1] - c[3]); im.pxW = cw; im.pxH = ch; if (s[2] && im.w >= 0.97 && im.h >= 0.97 && !c.some((v) => v > 0.02)) pg.backPx = s[2]; if (im.w > 0 && im.h > 0) im.distort = Math.abs((cw / ch) / ((im.w * CX) / (im.h * CY)) - 1); }
       }
       pg.raster = Math.min(1, pg.images.reduce((s, im) => s + Math.min(1, im.w * im.h), 0) + (pg.bgPicture ? 1 : 0));
       out.pages.push(pg);
@@ -957,7 +959,8 @@ const BRAND_CHECK = (() => {
       else if (judged && m.C2.status === "pass") m.C2.evidence = `The ${about.name} colour, ${colour}, leads.`;
     }
     const smallOff = []; pages.forEach((pg) => smallOff.push(...BRAND.smallOffPalette(pg.colours || [], () => ctxFor(label(pg)))));
-    if (smallOff.length) m.C1.evidence += ` There are also small areas of ${BRAND.joinWords(smallOff.slice(0, 4).map((o) => BRAND.colourWords(o.hex)))}. That's fine if they're part of a photo.`;
+    const alsoSmall = [...new Set(smallOff.map((o) => BRAND.colourWords(o.hex)))].filter((w) => !m.C1.evidence.toLowerCase().includes(w.toLowerCase()));   // a colour that is already named isn't named again
+    if (alsoSmall.length) m.C1.evidence += ` There are also small areas of ${BRAND.joinWords(alsoSmall.slice(0, 4))}. That's fine if they're part of a photo.`;
     facts.offPalette = cf.rows.filter((r) => r.kind !== "near").slice(0, 10); facts.nearPalette = cf.rows.filter((r) => r.kind === "near").slice(0, 6); facts.smallPalette = smallOff.slice(0, 8);
 
     // C3 · gradients
@@ -1065,24 +1068,27 @@ const BRAND_CHECK = (() => {
     };
     // A full-picture slide (a campaign photo or section opener, as in the Recykal deck) carries its own layout: no inner-slide title, mark or corner accents.
     const photoSlide = (pg) => pg.bgPicture || pg.raster >= 0.7 || pg.images.some((im) => !im.inherited && (im.vis != null ? im.vis : im.w * im.h) >= 0.5);
-    const inner = (n >= 3 ? pages.slice(1, -1) : n === 2 ? pages.slice(1) : pages).filter((pg) => !photoSlide(pg));
+    // The last slide is left out only when it really is the “Thank You!” slide.
+    const closing = n >= 3 && (!doc.textKnown || /thank\s*you|questions/i.test(pageText(pages[n - 1])));
+    const inner = (n >= 2 ? pages.slice(1, closing ? -1 : n) : pages).filter((pg) => !photoSlide(pg));
+    const isBlack = (hex) => { const v = [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16)); return lightness(hex) < 15 && Math.max(...v) - Math.min(...v) <= 28; };   // dark blue isn't black
     const darkShare = (px) => { let hit = 0, all = 0; for (let i = 0; i < px.data.length; i += 16) { all++; if (0.3 * px.data[i] + 0.59 * px.data[i + 1] + 0.11 * px.data[i + 2] < 90) hit++; } return hit / Math.max(1, all); };
     if (isSlides) {
-      const probs = []; let unsure = false;
+      const probs = []; let unsure = false, coverBad = false, noThanks = false;
       if (n >= 2) {
         const c = pages[0]; let black = null;
-        if (doc.kind === "pptx") black = c.bgPicture ? null : c.bg ? lightness(c.bg) < 15 : null;
-        else if (c.px) { const rg = region(c.px, 0, 0, 1, 1); black = rg ? lightness(rg.bg) < 15 : null;
+        if (doc.kind === "pptx") black = c.backPx ? isBlack(region(c.backPx, 0, 0, 1, 1).bg) || darkShare(c.backPx) >= 0.7 : c.bgPicture ? null : c.bg ? isBlack(c.bg) : null;
+        else if (c.px) { const rg = region(c.px, 0, 0, 1, 1); black = rg ? isBlack(rg.bg) : null;
           if (black === false && photoSlide(c)) black = darkShare(c.px) >= 0.7; }   // a dark photo cover, as in the 2026 company deck
-        if (black === false) probs.push(`the cover (${label(c)}) should be black, or a dark photo`); if (black === null) unsure = true;
+        if (black === false) { coverBad = true; probs.push(`the cover (${label(c)}) should be black, or a dark photo`); } if (black === null) unsure = true;
       }
       if (n >= 3 && doc.textKnown) {
         const last = pages[n - 1]; const t = pageText(last);
-        if (!/thank\s*you/i.test(t)) probs.push(`the last slide should be our “Thank You!” slide`);
+        if (!/thank\s*you/i.test(t)) { noThanks = true; probs.push(`the last slide should be our “Thank You!” slide`); }
         else { const miss = [["www.recykal.com", /www\.recykal\.com/i], ["marketing@recykal.com", /marketing@recykal\.com/i], ["+91 7799996255", /7799996255|77999\s?96255/]].filter(([, re]) => !re.test(t.replace(/\s+(?=\d)/g, ""))).map(([s]) => s); if (miss.length) probs.push(`the “Thank You!” slide is missing ${BRAND.joinWords(miss)}`); }
       }
       const noTitle = [], noMark = [];
-      const dark = (pg) => doc.kind === "pptx" ? !!pg.bg && lightness(pg.bg) < 15 : pg.px ? (() => { const rg = region(pg.px, 0, 0, 1, 1); return !!rg && lightness(rg.bg) < 15; })() : false;
+      const dark = (pg) => doc.kind === "pptx" ? !!pg.bg && isBlack(pg.bg) : pg.px ? (() => { const rg = region(pg.px, 0, 0, 1, 1); return !!rg && isBlack(rg.bg); })() : false;
       inner.forEach((pg) => {
         if (n >= 3 && dark(pg)) return;                    // a black section divider: the title sits mid-left and there's no mark, by design
         if (doc.textKnown) { const ts = pg.texts.filter((t) => !t.footer && hasWords(t.str)); if (ts.length) { const top = ts.reduce((a, b) => (b.size > a.size ? b : a)); if (!(top.y < 0.3 && top.x < 0.5)) noTitle.push(pg.slide || pg.n); } }
@@ -1094,25 +1100,41 @@ const BRAND_CHECK = (() => {
       if (probs.length) set("Y2", "fail", probs.map(cap).join(". ") + ".", "", "Copy your content into the Recykal Brand Deck Template. It has the black cover, the title in the right place and the “Thank You!” slide.");
       else if (!unsure && (doc.textKnown || n === 1)) set("Y2", n === 1 && !doc.textKnown ? "unsure" : "pass", n === 1 ? doc.textKnown ? "The title is at the top left." : "We can't read where the title is in a picture. Check it by eye." : "Dark cover, titles at the top left and a “Thank You!” slide at the end.");
 
+      let noFooter = !doc.textKnown;
       if (doc.textKnown) {
-        const missing = (n >= 3 ? pages.slice(0, -1) : pages).filter((pg) => { const t = pageText(pg); return !(/Private\s*(&|and)\s*Confidential/i.test(t) && /©\s*\d{4}/.test(t)); }).map((pg) => pg.slide || pg.n);
-        facts.footerMissing = missing;
+        const missing = (closing ? pages.slice(0, -1) : pages).filter((pg) => { const t = pageText(pg); return !(/Private\s*(&|and)\s*Confidential/i.test(t) && /©\s*\d{4}/.test(t)); }).map((pg) => pg.slide || pg.n);
+        facts.footerMissing = missing; noFooter = missing.length === (closing ? n - 1 : n);
         if (missing.length) set("Y3", "fail", `The footer is missing on ${pagesLabel(missing, "slide")}. Every slide needs “Private & Confidential” on the left and “© ${BRAND.year}, All rights reserved” on the right.`, pagesLabel(missing, "slide"), "Copy the footer from the Recykal Brand Deck Template and paste it on these slides.");
         else set("Y3", "pass", "Every slide has the footer.");
       }
 
-      const noAccent = []; let accentUnsure = false;
+      const noAccent = []; let accentUnsure = false, accentOk = 0;
+      const cornersIn = (px) => { const a = region(px, 0, 0, 0.14, 0.2), b = region(px, 0.86, 0.8, 1, 1); return [a && a.share(ACCENT_GREEN, 18) >= 0.008, b && b.share(ACCENT_PURPLE, 18) >= 0.008]; };   // the 2026 template's accents are slim
       inner.forEach((pg) => {
         let tl, br;
-        if (pg.px) { const a = region(pg.px, 0, 0, 0.14, 0.2), b = region(pg.px, 0.86, 0.8, 1, 1); tl = a && a.share(ACCENT_GREEN, 18) >= 0.008; br = b && b.share(ACCENT_PURPLE, 18) >= 0.008; }   // the 2026 template's accents are slim
+        if (pg.px) [tl, br] = cornersIn(pg.px);
         else {
-          const at = (x0, y0, x1, y1, cols) => pg.fills.some((f) => f.box && !f.bg && f.box.x < x1 && f.box.x + f.box.w > x0 && f.box.y < y1 && f.box.y + f.box.h > y0 && cols.some((c) => BRAND.dist(c, f.hex) <= 18)) ? true : pg.images.some((im) => im.x < x1 && im.x + im.w > x0 && im.y < y1 && im.y + im.h > y0 && im.w < 0.5) ? null : false;
+          const at = (x0, y0, x1, y1, cols) => pg.fills.some((f) => f.box && !f.bg && f.box.x < x1 && f.box.x + f.box.w > x0 && f.box.y < y1 && f.box.y + f.box.h > y0 && cols.some((c) => BRAND.dist(c, f.hex) <= 18)) ? true : pg.images.some((im) => im.x < x1 && im.x + im.w > x0 && im.y < y1 && im.y + im.h > y0 && im.w < 0.35 && (x0 ? im.x + im.w >= 0.98 && im.y + im.h >= 0.98 : im.x <= 0.02 && im.y <= 0.02)) ? null : false;   // a picture that sits right in the corner may be our shape
           tl = at(0, 0, 0.14, 0.2, ACCENT_GREEN); br = at(0.86, 0.8, 1, 1, ACCENT_PURPLE);
         }
-        if (tl === false || br === false) noAccent.push(pg.slide || pg.n); else if (tl == null || br == null) accentUnsure = true;
+        if (tl === false || br === false) noAccent.push(pg.slide || pg.n); else if (tl == null || br == null) accentUnsure = true; else accentOk++;
       });
       if (noAccent.length) set("Y4", "fail", `${cap(pagesLabel(noAccent, "slide"))} should have the green shape in the top-left corner and the purple shape in the bottom-right corner.`, pagesLabel(noAccent, "slide"), "Use a slide from the Recykal Brand Deck Template. It already has both shapes.");
       else if (!accentUnsure && inner.length) set("Y4", "pass", "The corner shapes are in place.");
+
+      // Not one sign of the template anywhere: say so first, in one place, instead of leaving it to be read out of three smaller faults.
+      // Slides that are one full picture may carry the shapes inside it, so look there before saying there are none.
+      let cantSee = accentUnsure; (n >= 2 ? pages.slice(1, closing ? -1 : n) : pages).filter(photoSlide).forEach((pg) => { const px = pg.px || pg.backPx; if (!px) cantSee = true; else if (cornersIn(px).every(Boolean)) accentOk++; });
+      const signs = [coverBad, noThanks, noAccent.length > 0].filter(Boolean).length;
+      if (noFooter && !accentOk && !cantSee && signs >= (doc.textKnown ? 1 : 2) && (doc.textKnown || n >= 2)) {
+        const shape = !ratio || Math.abs(ratio - 16 / 9) <= 0.04 ? "" : Math.abs(ratio - 297 / 210) < 0.02 ? "the pages are A4 sideways instead of 16:9" : "the pages aren't 16:9";
+        const diff = [shape, coverBad ? "the cover isn't our black cover" : "", "no slide has our green and purple corner shapes", doc.textKnown ? "no slide has our footer" : "", noThanks ? "there's no “Thank You!” slide at the end" : ""].filter(Boolean);
+        delete m.Y2;
+        set("Y2", "fail", `This file was made on a different design, so it can't go out as a Recykal presentation. What's different: ${BRAND.joinWords(diff)}.`, n > 1 ? "the whole file" : "", "Open the Recykal Brand Deck Template from the Brand kit, copy your content into it and save it again. Most of the points below will then be fixed too.");
+        if (!m.Y4 || m.Y4.status !== "fail") { delete m.Y4; set("Y4", "fail", "The slides don't have the green shape in the top-left corner and the purple shape in the bottom-right corner.", "", "Use the slides from the Recykal Brand Deck Template. They already have both shapes."); }
+        if (!doc.textKnown && !m.Y3) set("Y3", "unsure", "We can't read the footer in a picture. Check it by eye.");
+        m.Y2.whole = true;
+      }
     }
 
     // HTML pages and emails (the HTML version of the Brand Document Template): logo top-left, footer, Poppins sizes
@@ -1246,10 +1268,10 @@ const BRAND_CHECK = (() => {
       else if (m[r.id] && m[r.id].status !== "unsure") res = Object.assign({ by: "measured" }, m[r.id]);
       else res = { status: "unsure", evidence: m[r.id] ? m[r.id].evidence : HOW[r.id] || r.d, where: "", fix: "", by: "reviewer" };
       results[r.id] = res;
-      checks.push({ id: r.id, status: res.status, evidence: String(res.evidence).replace(/ \(the page\)/g, "").slice(0, 600), where: String(res.where || "").slice(0, 160), fix: String(res.fix || "").slice(0, 400), by: res.by });
+      checks.push({ id: r.id, status: res.status, evidence: String(res.evidence).replace(/ \(the page\)/g, "").slice(0, 600), where: String(res.where || "").slice(0, 160), fix: String(res.fix || "").slice(0, 400), by: res.by, whole: res.whole || undefined });
     });
     const ev = BRAND.evaluate(format, results);
-    const fails = checks.filter((c) => c.status === "fail").sort((a, b) => SEV[R[a.id].sev] - SEV[R[b.id].sev]);
+    const fails = BRAND.failsOf(checks);
     const eye = checks.filter((c) => c.by === "reviewer");
     const measured = checks.filter((c) => c.by === "measured");
     const criteria = {}; BRAND.groups.forEach(([g]) => { criteria[g] = { rating: ev.qc[g], feedback: fails.filter((c) => R[c.id].g === g).map((c) => c.evidence).join(" ").slice(0, 600) || "No problem found." }; });
@@ -1264,7 +1286,6 @@ const BRAND_CHECK = (() => {
       deductions: ev.deductions, needsHuman: ev.needsHuman, eye: eye.map((c) => c.id), facts, checkedAt: new Date().toISOString(), file: String(file.name || "").slice(0, 120) };
     return { qc: ev.qc, score: ev.score, decision, needsHuman: ev.needsHuman, report };
   }
-  const SEV = { critical: 0, major: 1, minor: 2 };
   const FORMAT_NAME = (f) => ({ slide: "a presentation", landscape: "a banner", email: "an email header", square: "a social post", portrait: "a portrait post", story: "a story", document: "a brand document" })[f] || "this format";
   function allCaps(text) {
     const out = [];
