@@ -55,6 +55,8 @@ function setupPage(missing) {
 const HOME = new URL(BASE_URL).host, bare = (h) => h.replace(/^www\./, "");
 const isOtherName = (h) => h !== HOME && (bare(h) === bare(HOME) || /\.(onrender|hostingersite)\.com$/.test(h));
 
+const addIcons = (server) => { for (const name of ["favicon.ico", "apple-touch-icon.png"]) server.get("/" + name, (req, res) => res.sendFile(path.join(__dirname, "app", "icons", name), { maxAge: "1d" })); };
+
 async function main() {
   if (process.env.MOVED_TO) {
     // After a move, the old host only needs this one setting: every visit goes on to the new address. It doesn't touch the data.
@@ -74,6 +76,7 @@ async function main() {
     server.get("/healthz", (req, res) => res.send("ok"));
     server.use("/fonts", express.static(path.join(__dirname, "fonts"), { maxAge: "30d", fallthrough: false }));   // Poppins, for the font check
     server.use("/reader", express.static(path.join(__dirname, "reader"), { maxAge: "30d", fallthrough: false }));   // the text reader
+    addIcons(server);
     server.get("/setup", (req, res) => res.status(503).type("html").set("Cache-Control", "no-store").send(setupPage(MISSING)));
     server.get("/", (req, res) => res.type("html").set("Cache-Control", "no-cache").send(demo));
     server.use((req, res) => res.redirect("/"));
@@ -114,6 +117,8 @@ async function main() {
       : `window.BA_SIGNIN = ${JSON.stringify({ url: "/auth/google", error: String(req.query.error || "").slice(0, 40), domain: DOMAIN })};`;
     res.set("Cache-Control", "no-store").type("html").send(page.replace("<head>", `<head>\n<script>${boot}</script>`));
   });
+  // The Recykal icon, for browsers that ask for a file (Safari, bookmarks, phone home screens). The page itself carries the tab icon.
+  addIcons(server);
   // The Poppins font files (SIL Open Font License, fonts/Poppins-OFL.txt): the brand check compares letter shapes against them.
   server.use("/fonts", express.static(path.join(__dirname, "fonts"), { maxAge: "30d", fallthrough: false }));
   // The text reader (Apache-2.0, see reader/5.1.1/README.md): the brand check reads the words in pictures with it.
