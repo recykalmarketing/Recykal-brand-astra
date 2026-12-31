@@ -110,5 +110,5 @@ Brand Astra runs as a **Web app** on any Hostinger web or cloud plan. The data s
 | `MOVED_TO` | Only on the old host after a move: sends every visitor to this address |
 | `SMTP_USER`, `SMTP_PASS` | Optional email, step 4 |
 | `STORAGE_LIMIT_MB` | Optional: the size of your database plan, for the storage meter. 1024 (1 GB) if not set |
-| `BASE_URL` | Only for a custom domain, e.g. `https://brand.recykal.com`. Also add its `/auth/callback` in Google |
+| `BASE_URL` | Only for a custom domain, e.g. `https://brand.recykal.in`. Also add its `/auth/callback` in Google |
 | `GOOGLE_DRIVE` | Set to `0` to stop asking for read access to Google Drive. Google links then can't be checked automatically; uploads still can |

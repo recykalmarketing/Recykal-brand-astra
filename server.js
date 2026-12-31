@@ -23,7 +23,7 @@ const DRIVE = process.env.GOOGLE_DRIVE !== "0";                            // re
 const SESSION_SECRET = process.env.SESSION_SECRET || (PROD ? null : "local-only-secret");
 // The app only opens once its database and Google sign-in are set; until then the address shows the demo
 // and /setup lists what's missing.
-const MISSING = PROD ? [!ADDRESS && "BASE_URL (this site's address, for example https://brand.recykal.com)", !process.env.DATABASE_URL && "DATABASE_URL (the Neon connection string)", !(CLIENT_ID && CLIENT_SECRET) && "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET (the Google sign-in client)",
+const MISSING = PROD ? [!ADDRESS && "BASE_URL (this site's address, for example https://brand.recykal.in)", !process.env.DATABASE_URL && "DATABASE_URL (the Neon connection string)", !(CLIENT_ID && CLIENT_SECRET) && "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET (the Google sign-in client)",
   !SESSION_SECRET && "SESSION_SECRET (any long random text)"].filter(Boolean) : [];
 
 // The functions of Code.gs the page may call. Everything else in Code.gs is internal.
